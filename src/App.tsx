@@ -55,10 +55,11 @@ import type { ComparisonTiming } from "./components/ResultControls";
 import { DataView } from "./components/DataView";
 import { VerificationView } from "./components/VerificationView";
 import { ScenarioEditor } from "./components/ScenarioEditor";
+import { FloodSimMode } from "./components/FloodSimMode";
 import "./App.css";
 
 const Globe = lazy(() => import("./components/Globe"));
-type Tab = "scenario" | "data" | "verification";
+type Tab = "scenario" | "data" | "verification" | "floodsim";
 const STORAGE = "indus-lab-scenario-v1";
 const LIBRARY = "indus-lab-library-v1";
 /** A server answer that belongs to one exact scenario draft. */
@@ -107,6 +108,8 @@ const DOCK_TABS: [DockTab, string][] = [
 function App() {
   const [scenario, setScenario] = useState<Scenario>(initialScenario);
   const [tab, setTab] = useState<Tab>("scenario");
+  // FloodSim stays mounted once opened, so its run survives tab switches.
+  const [floodSimOpened, setFloodSimOpened] = useState(false);
   const [view, setView] = useState<"planning" | "results">("planning");
   const [health, setHealth] = useState<Health | null>(null);
   const [assets, setAssets] = useState<Record<string, Asset>>({});
@@ -592,12 +595,16 @@ function App() {
               ["scenario", "Scenario lab"],
               ["data", "Data & provenance"],
               ["verification", "Plan verification"],
+              ["floodsim", "FloodSim 3D"],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               className={tab === id ? "active" : ""}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                if (id === "floodsim") setFloodSimOpened(true);
+              }}
             >
               {label}
             </button>
@@ -614,7 +621,17 @@ function App() {
           </button>
         </div>
       </header>
-      <div className={`workspace ${editorOpen ? "" : "editor-closed"}`}>
+      {floodSimOpened && (
+        <FloodSimMode
+          station={station}
+          outlet={scenario.outlet}
+          hidden={tab !== "floodsim"}
+        />
+      )}
+      <div
+        className={`workspace ${editorOpen ? "" : "editor-closed"}`}
+        hidden={tab === "floodsim"}
+      >
         <StationCatalog
           stationId={stationId}
           connected={!!health}

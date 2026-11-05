@@ -2529,3 +2529,247 @@
 .observed-section .chart-legend span {
   font-size: 9px;
 }
+
+/* FloodSim 3D mode: the embedded browser simulator beside its run settings. */
+.workspace[hidden],
+.floodsim-mode[hidden] {
+  display: none;
+}
+.floodsim-mode {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  max-width: 1920px;
+  width: 100%;
+  margin: auto;
+  min-height: 720px;
+}
+.floodsim-rail {
+  background: #142229;
+  border-right: 1px solid var(--line);
+  padding: 18px 17px 20px;
+  overflow-y: auto;
+}
+.floodsim-rail .panel-label {
+  margin-bottom: 12px;
+}
+.floodsim-rail h2 {
+  margin-bottom: 6px;
+}
+.floodsim-rail > .muted {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.floodsim-connection {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 4px;
+  font-size: 10px;
+  color: #a5b9bf;
+}
+.floodsim-connection i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9a85a;
+}
+.floodsim-connection.ready i {
+  background: #7de1bc;
+}
+.floodsim-connection.unreachable i {
+  background: #e07a6c;
+}
+.floodsim-help {
+  border: 1px solid #4a3e36;
+  background: #1d2224;
+  border-radius: 5px;
+  padding: 10px;
+  margin: 8px 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #c3d1d4;
+  display: grid;
+  gap: 7px;
+}
+.floodsim-help > code {
+  background: #0f1a1f;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+.floodsim-group {
+  border: 0;
+  border-top: 1px solid #30444c;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.floodsim-group legend {
+  font-size: 8px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #8da4ad;
+  font-weight: 600;
+  padding: 0 6px 0 0;
+}
+.floodsim-group .field-row {
+  margin-bottom: 0;
+}
+.floodsim-classes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.floodsim-classes button {
+  background: #18303a;
+  border: 1px solid #34515a;
+  padding: 6px 4px;
+  font-size: 9px;
+  color: #bcd2d8;
+  display: grid;
+  gap: 2px;
+}
+.floodsim-classes button small {
+  font-size: 8px;
+  color: #86a3ab;
+}
+.floodsim-classes button.active {
+  border-color: #7de1bc;
+  color: #e6f5ef;
+}
+.floodsim-problems {
+  margin: 12px 0 0;
+  padding-left: 16px;
+  color: #e9a597;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.floodsim-rail .action-row {
+  margin-bottom: 7px;
+}
+.floodsim-progress {
+  border: 1px solid #2e474e;
+  border-radius: 5px;
+  padding: 10px;
+  margin-top: 10px;
+  display: grid;
+  gap: 7px;
+}
+.floodsim-progress > div {
+  display: grid;
+  gap: 3px;
+}
+.floodsim-progress strong {
+  font-size: 10px;
+  text-transform: capitalize;
+  color: #dbe7ea;
+}
+.floodsim-progress span {
+  font-size: 9px;
+  color: #93acb4;
+  overflow-wrap: anywhere;
+}
+.floodsim-progress progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #7de1bc;
+}
+.floodsim-error {
+  margin-top: 10px;
+  color: #f0aa9b;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.floodsim-results {
+  margin-top: 12px;
+  border: 1px solid #3c5d55;
+  border-radius: 5px;
+  padding: 10px;
+}
+.floodsim-caveat {
+  margin-top: 14px;
+  font-size: 9px;
+  line-height: 1.7;
+  color: #7f9ba3;
+}
+.floodsim-frame {
+  min-width: 0;
+  min-height: 560px;
+  background: #0b141a;
+}
+.floodsim-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  border: 0;
+}
+@media (min-width: 961px) and (min-height: 600px) {
+  .floodsim-mode {
+    flex: 1;
+    min-height: 0;
+  }
+  .floodsim-rail {
+    min-height: 0;
+  }
+}
+@media (max-width: 760px) {
+  .floodsim-mode {
+    grid-template-columns: 1fr;
+  }
+  .floodsim-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .floodsim-frame,
+  .floodsim-frame iframe {
+    min-height: 70vh;
+  }
+}
+.floodsim-sources {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 9px;
+  color: #93acb4;
+  line-height: 1.5;
+}
+.floodsim-sources b {
+  color: #b8ccd1;
+  font-weight: 600;
+  margin-right: 4px;
+}
+.floodsim-sources .provisional {
+  color: #e2bf72;
+}
+.floodsim-results table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+  margin-bottom: 8px;
+}
+.floodsim-results th,
+.floodsim-results td {
+  padding: 4px 0;
+  text-align: right;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.floodsim-results th[scope="row"],
+.floodsim-results thead th:first-child {
+  text-align: left;
+  color: #93acb4;
+}
+.floodsim-results thead th {
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8da4ad;
+  border-bottom: 1px solid #30444c;
+}
+.floodsim-results td {
+  color: #e3eeee;
+  padding-left: 8px;
+}

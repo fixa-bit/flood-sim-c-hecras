@@ -51,6 +51,19 @@ Choose **Load case values** to review/save the result, or **Prepare & run case**
 
 **Engine for this run** lets you choose **HEC-RAS 2D** (full SWE) or **LISFLOOD-FP** (local inertial), overriding the engine in the selected case or JSON. Leave **Use engine from case or JSON** selected to preserve its engine. When a supplied public case is selected, choosing an engine selects its own prepared case, mesh and model settings. Custom drafts retain their inputs and require matching model preparation. Load the values to review the choice in **Hydraulic model → Compute engine**. For your own model, **Attach prepared model** accepts an absolute project folder, plan number (`01` for HEC-RAS) or parameter file (`screen.par` for LISFLOOD), and a model review reference. Attachment records the exact scenario, input hashes and engine. Both supplied public cases publish map rasters automatically; other projects need a documented raster exporter. Previously published public results are reused only after their raster and overlay hashes pass verification.
 
+### FloodSim 3D mode (quick browser simulation)
+
+The **FloodSim 3D** tab embeds the separate FloodSim app (its own repository, a sibling checkout at `flood simulaTOR\flood simulaTOR`), a local-inertial shallow-water solver that runs in the browser with a 3D viewer. The portal builds the run for you:
+
+- **Area:** a 4–20 km box around the selected station or outlet, or one of FloodSim's own Pakistan presets (Nowshera, Swat, Sukkur).
+- **Inflow:** a peak discharge in m³/s. The station's FFD flood classes are available as buttons, converted from lakh cusecs (1 lakh cusecs = 2,831.7 m³/s). Choose a hydrograph shape, duration, rainfall, Manning's n and grid size.
+- **Build & run simulation** sends everything to FloodSim in one message. FloodSim fetches terrain and OSM buildings, places the inflow on the largest river entering the box, and runs the solver. Play, pause and reset control FloodSim's player. The whole-event and final-frame statistics come back to the portal, and you can download the extent GeoJSON and summary JSON there.
+- **Data sources:** the portal shows where FloodSim's terrain and buildings came from. If the OSM download fails, FloodSim uses generated placeholder buildings, and the portal labels those counts as synthetic.
+
+`scripts/dev.ps1` starts FloodSim on **5173** when it finds the folder: `FLOODSIM_DIR`, or by default `..\..\flood simulaTOR\flood simulaTOR` (it needs `npm install` there first). To start FloodSim by hand, run `npm run dev -- --host 127.0.0.1 --port 5173` in its folder. Set `VITE_FLOODSIM_URL` to serve it somewhere else. The portal passes its own origin to FloodSim as `parentOrigin`, so FloodSim accepts commands only from the portal.
+
+FloodSim runs are screening only. They are not registered portal results, are not calibrated or validated, and do not replace the HEC-RAS or LISFLOOD-FP cases.
+
 ## What is installed in this environment
 
 - HEC-RAS **6.6**: `D:\FloodTools\HEC-RAS-6.6\Ras.exe`, installed from the [official USACE download](https://www.hec.usace.army.mil/software/hec-ras/download.aspx), with valid Authenticode signature and successful MSI log.
