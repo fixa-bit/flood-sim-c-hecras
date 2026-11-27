@@ -1,112 +1,184 @@
-/* Model-time clock: 24-hour day/night dial (midnight top, midday bottom), translucent glass card. */
+/* Model-time clock, radar HUD style in 24-hour format: translucent glass, mint bloom,
+   day/night tint, glowing sun needle, rotating arcs and radar pings. */
 .model-clock {
-  --mc-gold: #ffd27a;
-  --mc-blue: #8fa6ff;
+  --mc-mint: #5ff2c4;
+  --mc-bright: #b9ffe9;
+  --mc-mint-dim: rgba(95, 242, 196, 0.38);
+  --mc-mint-faint: rgba(95, 242, 196, 0.13);
   position: absolute;
   right: 14px;
   bottom: 14px;
   z-index: 6;
-  width: 196px;
+  width: 188px;
   margin: 0;
   padding: 10px 12px 10px;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(6, 12, 28, 0.5), rgba(4, 8, 18, 0.66));
-  border: 1px solid rgba(143, 166, 255, 0.28);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(7px) saturate(1.25);
-  -webkit-backdrop-filter: blur(7px) saturate(1.25);
-  color: #e8eeff;
+  background:
+    radial-gradient(90% 60% at 50% 32%, rgba(20, 90, 74, 0.28), transparent 70%),
+    linear-gradient(180deg, rgba(3, 14, 12, 0.42), rgba(2, 8, 7, 0.62));
+  border: 1px solid rgba(95, 242, 196, 0.22);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(95, 242, 196, 0.12),
+    inset 0 1px 0 rgba(185, 255, 233, 0.08),
+    inset 0 0 30px rgba(95, 242, 196, 0.06);
+  backdrop-filter: blur(6px) saturate(1.3);
+  -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  color: #c9fbe9;
   pointer-events: none;
   user-select: none;
-  font-family: "Inter", system-ui, sans-serif;
-  transition: border-color 800ms ease, box-shadow 800ms ease, background 800ms ease;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  transition: box-shadow 700ms ease, border-color 700ms ease;
 }
-.model-clock.is-day {
-  border-color: rgba(255, 210, 122, 0.42);
-  background: linear-gradient(180deg, rgba(40, 26, 6, 0.42), rgba(20, 12, 4, 0.62));
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 26px rgba(255, 196, 110, 0.18), inset 0 1px 0 rgba(255, 240, 200, 0.1);
+.model-clock.is-playing {
+  border-color: rgba(95, 242, 196, 0.38);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 34px rgba(95, 242, 196, 0.26), inset 0 0 36px rgba(95, 242, 196, 0.1);
 }
-.model-clock.is-night { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 26px rgba(120, 140, 255, 0.16), inset 0 1px 0 rgba(200, 210, 255, 0.08); }
 .model-clock svg { display: block; width: 100%; height: auto; overflow: visible; }
 
-.mc-aura { fill: none; stroke-width: 3; opacity: 0.85; transition: stroke 800ms ease; }
-.is-day .mc-aura { stroke: rgba(255, 210, 122, 0.55); filter: drop-shadow(0 0 6px rgba(255, 196, 110, 0.8)); }
-.is-night .mc-aura { stroke: rgba(143, 166, 255, 0.5); filter: drop-shadow(0 0 6px rgba(120, 140, 255, 0.8)); }
+.mc-halo { fill: rgba(95, 242, 196, 0.08); }
+.is-playing .mc-halo { animation: mc-breathe 3.2s ease-in-out infinite; }
+.mc-cross line { stroke: var(--mc-mint-dim); stroke-width: 0.7; }
 
-.mc-star { fill: #ffffff; opacity: 0.8; animation: mc-twinkle 3s ease-in-out infinite; }
-@keyframes mc-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
-.mc-daylight { opacity: 0.95; }
-.mc-horizon { stroke: rgba(255, 244, 214, 0.65); stroke-width: 0.9; stroke-dasharray: 2 2.5; }
-.mc-noon-glow { opacity: 0.9; }
-.mc-moon-disc { fill: #e6ebff; filter: drop-shadow(0 0 5px rgba(200, 215, 255, 0.85)); }
-.mc-moon-shadow { fill: #0d1a40; }
-.mc-rim { fill: none; stroke: rgba(230, 236, 255, 0.45); stroke-width: 1.2; }
+/* Glowing arcs circling the dial. */
+.mc-hud-arc { fill: none; stroke: var(--mc-mint); stroke-width: 2.4; stroke-linecap: round; opacity: 0.9; animation: mc-breathe 4s ease-in-out infinite; }
+.mc-hud-arc.thick { stroke-width: 3.6; }
+.mc-hud-arc.thin { stroke-width: 1.2; opacity: 0.6; animation-delay: -1.5s; }
+.mc-dash-ring { fill: none; stroke: rgba(95, 242, 196, 0.3); stroke-width: 0.8; stroke-dasharray: 1.5 5; }
+.mc-spin { transform-origin: 50% 50%; transform-box: fill-box; animation: mc-spin 28s linear infinite; }
+.mc-spin.reverse { animation-direction: reverse; animation-duration: 42s; }
+.mc-spin.slow { animation-duration: 70s; }
+.is-playing .mc-spin { animation-duration: 10s; }
+.is-playing .mc-spin.reverse { animation-duration: 15s; }
+.is-playing .mc-spin.slow { animation-duration: 24s; }
+@keyframes mc-spin { to { transform: rotate(360deg); } }
+@keyframes mc-breathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 
-.mc-tick { stroke: rgba(240, 244, 255, 0.35); stroke-width: 0.7; }
-.mc-tick.hour { stroke: rgba(240, 244, 255, 0.7); stroke-width: 1.1; }
-.mc-tick.major { stroke: #ffffff; stroke-width: 2; }
-.mc-hour-label { fill: #dfe6ff; font: 600 7.4px "Inter", system-ui, sans-serif; letter-spacing: 0.2px; }
-.mc-hour-label.key { fill: #ffffff; font: 800 7.8px "Inter", system-ui, sans-serif; letter-spacing: 0.6px; text-transform: uppercase; }
-.mc-hour24 { fill: rgba(255, 255, 255, 0.82); font: 700 7.6px "JetBrains Mono", Consolas, monospace; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.6px; }
+.mc-day-arc, .mc-night-arc { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.mc-day-arc { stroke: #ffc46e; opacity: 0.9; filter: drop-shadow(0 0 3px rgba(255, 196, 110, 0.8)); }
+.mc-night-arc { stroke: #7a86ff; opacity: 0.7; filter: drop-shadow(0 0 3px rgba(122, 134, 255, 0.7)); }
 
-.mc-rotor { transform-origin: 112px 112px; transform-box: view-box; will-change: transform; }
-.mc-hand { stroke: #ffffff; stroke-width: 2.6; stroke-linecap: round; }
-.mc-hand-sun circle { fill: #ffd46b; stroke: #fff4cf; stroke-width: 1.2; }
-.mc-hand-sun line { stroke: #ffd46b; stroke-width: 1.8; stroke-linecap: round; }
-.mc-hand-sun { animation: mc-sun-spin 18s linear infinite; }
-@keyframes mc-sun-spin { to { transform: rotate(360deg); } }
-.mc-hand-moon circle { fill: #e6ebff; }
-.mc-hand-moon .mc-hand-moon-cut { fill: #13204a; }
+.mc-ring { fill: none; stroke: var(--mc-mint-faint); stroke-width: 0.8; }
+.mc-ring.outer { stroke: var(--mc-mint-dim); stroke-width: 1.1; }
+.mc-grid { stroke: var(--mc-mint-faint); stroke-width: 0.6; }
+/* Radar pings moving out radially from the centre. */
+.mc-ping { fill: none; stroke: var(--mc-mint); stroke-width: 1.1; opacity: 0; transform-origin: 50% 50%; transform-box: fill-box; animation: mc-ping 4.2s ease-out infinite; }
+.mc-ping.late { animation-delay: 1.4s; }
+.mc-ping.later { animation-delay: 2.8s; }
+@keyframes mc-ping { 0% { opacity: 0.6; transform: scale(0.85); } 100% { opacity: 0; transform: scale(3.4); } }
 
-.mc-hub { fill: rgba(6, 12, 28, 0.92); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.2; }
-.is-day .mc-hub { stroke: var(--mc-gold); }
-.mc-hub-ampm { fill: #ffffff; font: 800 8.5px "Inter", system-ui, sans-serif; letter-spacing: 0.8px; }
-.is-day .mc-hub-ampm { fill: var(--mc-gold); }
-.is-night .mc-hub-ampm { fill: var(--mc-blue); }
-.mc-hub-date { fill: rgba(255, 255, 255, 0.8); font: 600 5.2px "Inter", system-ui, sans-serif; letter-spacing: 0.3px; }
+.mc-tick { stroke: rgba(95, 242, 196, 0.35); stroke-width: 0.7; }
+.mc-tick.hour { stroke: rgba(185, 255, 233, 0.75); stroke-width: 1.1; }
+.mc-tick.major { stroke: var(--mc-bright); stroke-width: 2; }
+.mc-numeral { fill: #d6fff1; font: 600 9px "JetBrains Mono", Consolas, monospace; letter-spacing: 0.5px; }
+.mc-numeral.minor { fill: rgba(185, 255, 233, 0.6); font: 500 6.8px "JetBrains Mono", Consolas, monospace; }
 
-.mc-blip-dot { fill: #5ff2c4; stroke: #04130f; stroke-width: 0.6; }
+/* Hand: radar trail, glowing needle, sun or moon at the tip. */
+.mc-rotor { transform-origin: 50% 50%; transform-box: fill-box; will-change: transform; }
+.mc-trail { fill: var(--mc-mint); }
+.mc-beam-glow { stroke: var(--mc-mint); stroke-width: 8; opacity: 0.5; }
+.mc-needle { stroke: #eafff8; stroke-width: 2.2; stroke-linecap: round; }
+.is-day .mc-needle { stroke: #fff3d1; }
+.mc-sun-corona { animation: mc-pulse 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes mc-pulse { 0%, 100% { opacity: 0.75; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.12); } }
+.mc-sun-rays { animation: mc-spin-local 14s linear infinite; }
+@keyframes mc-spin-local { to { transform: rotate(360deg); } }
+.mc-sun-rays line { stroke: #ffe39a; stroke-width: 1.7; stroke-linecap: round; }
+.mc-sun-core { fill: #ffd46b; stroke: #fff6d6; stroke-width: 1; }
+.mc-moon-halo { animation: mc-pulse 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mc-moon-disc { fill: #e3e9ff; }
+.mc-moon-cut { fill: #0b1a2a; }
+
+.mc-core { stroke: var(--mc-mint-dim); stroke-width: 1; }
+.mc-core-tick { stroke: rgba(95, 242, 196, 0.6); stroke-width: 0.8; }
+.mc-core-day { fill: var(--mc-mint); font: 700 7px "JetBrains Mono", Consolas, monospace; letter-spacing: 1.5px; }
+.mc-core-date { fill: #eafff8; font: 600 7.5px "JetBrains Mono", Consolas, monospace; letter-spacing: 0.4px; }
+
+.mc-blip { transition: opacity 260ms linear; }
+.mc-blip-dot { fill: #5ff2c4; }
 .mc-blip.sharp .mc-blip-dot { fill: #ff4d5e; }
 .mc-blip-halo { fill: none; stroke: #5ff2c4; stroke-width: 0.9; transform-box: fill-box; transform-origin: center; animation: mc-blip 2.2s ease-out infinite; }
 .mc-blip.sharp .mc-blip-halo { stroke: #ff4d5e; }
 @keyframes mc-blip { 0% { opacity: 0.8; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.9); } }
 
 .model-clock figcaption { margin-top: 2px; }
-.mc-readout { display: flex; align-items: baseline; justify-content: center; gap: 6px; flex-wrap: nowrap; }
+.mc-readout { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
 .mc-readout strong {
   white-space: nowrap;
-  font: 600 26px/1 "JetBrains Mono", Consolas, monospace;
-  color: #ffffff;
-  letter-spacing: 1.5px;
+  font: 500 27px/1 "JetBrains Mono", Consolas, monospace;
+  color: #f0fffa;
+  letter-spacing: 2.5px;
+  text-shadow: 0 0 6px rgba(95, 242, 196, 0.9), 0 0 18px rgba(95, 242, 196, 0.45);
   font-variant-numeric: tabular-nums;
 }
-.is-day .mc-readout strong { text-shadow: 0 0 12px rgba(255, 196, 110, 0.6); }
-.is-night .mc-readout strong { text-shadow: 0 0 12px rgba(143, 166, 255, 0.6); }
-.mc-ampm { font-size: 14px; font-weight: 800; letter-spacing: 1px; }
-.is-day .mc-ampm { color: var(--mc-gold); }
-.is-night .mc-ampm { color: var(--mc-blue); }
-.mc-badge { align-self: center; margin-left: 2px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; white-space: nowrap; }
-.mc-badge.day { color: #3b2600; background: linear-gradient(180deg, #ffe08f, #ffbf55); box-shadow: 0 0 10px rgba(255, 196, 110, 0.55); }
-.mc-badge.night { color: #e6ebff; background: linear-gradient(180deg, #2c3f8f, #18245c); box-shadow: 0 0 10px rgba(120, 140, 255, 0.45); }
+.mc-zone { font-size: 11px; color: var(--mc-mint); letter-spacing: 1.6px; text-shadow: 0 0 6px rgba(95, 242, 196, 0.7); }
 .mc-colon { display: inline-block; margin: 0 1px; }
 .mc-colon.blink { animation: mc-blink 1.2s ease-in-out infinite; }
-@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-.mc-sub { display: flex; justify-content: space-between; gap: 6px; margin-top: 5px; font-size: 10.5px; color: #c4cdee; white-space: nowrap; }
-.is-day .mc-sub { color: #f0dcb4; }
-.mc-progress { margin-top: 7px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.mc-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fa6ff, #ffd27a); transition: width 300ms ease; }
-.mc-legend { margin-top: 6px; font-size: 10.5px; color: #c4cdee; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+.mc-sub { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10.5px; color: #93dcc4; letter-spacing: 0.6px; }
+.mc-sun-label { color: #ffc46e; text-shadow: 0 0 6px rgba(255, 196, 110, 0.6); }
+.mc-moon-label { color: #aab8ff; text-shadow: 0 0 6px rgba(122, 134, 255, 0.6); }
+.mc-progress { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: 7px; }
+.mc-progress i { height: 4px; border-radius: 2px; background: rgba(95, 242, 196, 0.1); transition: background 400ms ease, box-shadow 400ms ease; }
+.mc-progress i.on { background: var(--mc-mint); box-shadow: 0 0 6px rgba(95, 242, 196, 0.8); }
+.mc-legend { margin-top: 6px; font-size: 10.5px; color: #93dcc4; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .mc-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
-.mc-legend i.sharp { background: #ff4d5e; box-shadow: 0 0 5px #ff4d5e; }
-.mc-legend i.daily { background: #5ff2c4; box-shadow: 0 0 5px #5ff2c4; margin-left: 4px; }
+.mc-legend i.sharp { background: #ff4d5e; box-shadow: 0 0 6px #ff4d5e; }
+.mc-legend i.daily { background: #5ff2c4; box-shadow: 0 0 6px #5ff2c4; margin-left: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .mc-rotor { transition: none !important; }
-  .mc-star, .mc-hand-sun, .mc-colon.blink, .mc-blip-halo { animation: none !important; }
+  .mc-spin, .mc-colon.blink, .mc-ping, .mc-blip-halo, .mc-hud-arc, .mc-halo, .mc-sun-corona, .mc-sun-rays, .mc-moon-halo { animation: none !important; }
 }
 @media (max-width: 640px) {
-  .model-clock { width: 146px; padding: 8px; right: 8px; bottom: 8px; }
-  .mc-readout strong { font-size: 19px; }
-  .mc-badge { display: none; }
+  .model-clock { width: 138px; padding: 8px; right: 8px; bottom: 8px; }
+  .mc-readout strong { font-size: 20px; }
 }
-.mc-hand-shadow { stroke: rgba(10, 14, 30, 0.75); stroke-width: 5.2; stroke-linecap: round; }
+
+/* Outer moving arcs: gold by day, blue at night, with a strong glow. */
+.is-day .mc-hud-arc { stroke: #ffc861; filter: drop-shadow(0 0 3px rgba(255, 200, 97, 0.95)) drop-shadow(0 0 8px rgba(255, 170, 60, 0.6)); }
+.is-night .mc-hud-arc { stroke: #7fa2ff; filter: drop-shadow(0 0 3px rgba(127, 162, 255, 0.95)) drop-shadow(0 0 8px rgba(90, 120, 255, 0.6)); }
+.mc-hud-arc { transition: stroke 800ms ease; }
+.is-day .mc-dash-ring { stroke: rgba(255, 200, 97, 0.35); }
+.is-night .mc-dash-ring { stroke: rgba(127, 162, 255, 0.4); }
+
+/* Invisible circle centred on the clock: gives each rotating group a box centred on the dial,
+   so it turns exactly about the clock centre. */
+.mc-anchor { fill: none; stroke: none; }
+
+/* ---- Slow, smooth day/night change ---- */
+.model-clock { --mc-fade: 2.6s; transition: box-shadow var(--mc-fade) ease, border-color var(--mc-fade) ease, background var(--mc-fade) ease; }
+.mc-hud-arc { transition: stroke var(--mc-fade) ease, filter var(--mc-fade) ease; }
+.mc-dash-ring, .mc-needle { transition: stroke var(--mc-fade) ease; }
+.mc-sun-label, .mc-moon-label { transition: color var(--mc-fade) ease, text-shadow var(--mc-fade) ease; }
+.mc-celestial { opacity: 0; transform: scale(0.55); transform-box: fill-box; transform-origin: center; transition: opacity var(--mc-fade) ease, transform var(--mc-fade) cubic-bezier(0.22, 1, 0.36, 1); }
+.mc-celestial.on { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  .model-clock, .mc-hud-arc, .mc-dash-ring, .mc-needle, .mc-celestial { transition: none !important; }
+}
+
+/* ---- Sleeker outer lines; night in dark blue (not purple) ---- */
+.mc-hud-arc { stroke-width: 1.4; }
+.mc-hud-arc.thick { stroke-width: 1.9; }
+.mc-hud-arc.thin { stroke-width: 0.8; }
+.is-day .mc-hud-arc { filter: drop-shadow(0 0 2px rgba(255, 200, 97, 0.95)) drop-shadow(0 0 5px rgba(255, 170, 60, 0.55)); }
+.is-night .mc-hud-arc { stroke: #2f6fe0; filter: drop-shadow(0 0 2px rgba(47, 111, 224, 0.95)) drop-shadow(0 0 5px rgba(30, 80, 200, 0.6)); }
+.is-night .mc-dash-ring { stroke: rgba(47, 111, 224, 0.45); }
+.mc-night-arc { stroke: #2f6fe0; filter: drop-shadow(0 0 3px rgba(47, 111, 224, 0.75)); }
+.mc-moon-label { color: #5b8fff; text-shadow: 0 0 6px rgba(47, 111, 224, 0.7); }
+
+/* ---- Outer orbit: slow, slim, translucent comets with a glowing wake ---- */
+.mc-spin { animation-duration: 70s; }
+.mc-spin.reverse { animation-duration: 100s; }
+.mc-spin.slow { animation-duration: 120s; }
+.is-playing .mc-spin { animation-duration: 45s; }
+.is-playing .mc-spin.reverse { animation-duration: 65s; }
+.is-playing .mc-spin.slow { animation-duration: 80s; }
+.mc-comet .mc-hud-arc { stroke-width: 1.1; animation: none; }
+.mc-comet.thick .mc-hud-arc { stroke-width: 1.4; }
+.mc-comet.thin .mc-hud-arc { stroke-width: 0.7; }
+.mc-comet { opacity: 0.72; }
+.mc-comet.thin { opacity: 0.55; }
+.mc-comet-head { fill: #fff3d0; }
+.is-night .mc-comet-head { fill: #cfe0ff; }
+.mc-comet-head { filter: drop-shadow(0 0 2px currentColor); transition: fill var(--mc-fade, 2.6s) ease; }
