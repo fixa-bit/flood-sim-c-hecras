@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Cartesian2,
   Cartesian3,
@@ -56,6 +57,10 @@ type Props = {
   overlay?: Overlay;
   compare?: Overlay;
   observed?: Overlay;
+  /** A real satellite picture of the same moment, drawn beneath the model water. */
+  satellite?: Overlay;
+  /** "split": model on the left, satellite on the right of the slider; "under": satellite beneath the model. */
+  satelliteMode?: "off" | "split" | "under";
   time?: string;
   /** Population density context overlay (never model input). */
   population?: Overlay;
@@ -68,6 +73,8 @@ type Props = {
   columnsUrl?: string;
   frameIndex?: number;
   onStation: (id: string) => void;
+  /** Overlays drawn on top of the map (e.g. the model-time clock). */
+  children?: ReactNode;
 };
 
 type FacilityFeature = {
@@ -124,6 +131,8 @@ export default function Globe({
   overlay,
   compare,
   observed,
+  satellite,
+  satelliteMode = "off",
   time,
   population,
   facilityDepths,
@@ -132,6 +141,7 @@ export default function Globe({
   columnsUrl,
   frameIndex = 0,
   onStation,
+  children,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
@@ -637,7 +647,8 @@ export default function Globe({
           );
       }
     };
-    void add(overlay, compare ? SplitDirection.LEFT : SplitDirection.NONE);
+    const splitSatellite = satelliteMode === "split" && !!satellite;
+    void add(overlay, compare || splitSatellite ? SplitDirection.LEFT : SplitDirection.NONE);
     void add(compare, SplitDirection.RIGHT);
     void add(observed, SplitDirection.NONE);
     return () => {
@@ -645,7 +656,39 @@ export default function Globe({
       if (!v.isDestroyed())
         for (const layer of layers) v.imageryLayers.remove(layer, true);
     };
-  }, [ready, overlay, compare, observed]);
+  }, [ready, overlay, compare, observed, satellite, satelliteMode]);
+
+  // The real satellite picture sits directly above the basemap, beneath every model layer.
+  useEffect(() => {
+    const v = viewer.current;
+    if (!ready || !v || !satellite || satelliteMode === "off") return;
+    let stopped = false;
+    let layer: ImageryLayer | undefined;
+    void SingleTileImageryProvider.fromUrl(satellite.url, {
+      rectangle: Rectangle.fromDegrees(...satellite.bounds),
+    })
+      .then((provider) => {
+        if (stopped || v.isDestroyed()) return;
+        // Directly above the topmost basemap layer (bundled map, streets, aerial photo).
+        const base =
+          Math.max(
+            -1,
+            ...[aerialLayer.current, streetLayer.current]
+              .filter((l): l is ImageryLayer => !!l && v.imageryLayers.contains(l))
+              .map((l) => v.imageryLayers.indexOf(l)),
+          ) + 1;
+        layer = v.imageryLayers.addImageryProvider(provider, base);
+        layer.splitDirection = satelliteMode === "split" ? SplitDirection.RIGHT : SplitDirection.NONE;
+        v.scene.requestRender();
+      })
+      .catch(() => {
+        if (!stopped) setError("The satellite picture could not load.");
+      });
+    return () => {
+      stopped = true;
+      if (layer && !v.isDestroyed()) v.imageryLayers.remove(layer, true);
+    };
+  }, [ready, satellite, satelliteMode]);
 
   useEffect(() => {
     const v = viewer.current;
@@ -940,6 +983,7 @@ export default function Globe({
   return (
     <div className="globe-shell">
       <div ref={container} className="globe" aria-label="WGS84 station globe" />
+      {children}
       <div className="map-top">
         <span className="map-tag">
           <i /> WGS84 <span>/</span> PAKISTAN RIVER BASIN
@@ -1121,10 +1165,10 @@ export default function Globe({
             )}
         </div>
       )}
-      {compare && (
+      {(compare || (satellite && satelliteMode === "split")) && (
         <div className="map-split">
           <label>
-            A / B split
+            {compare ? "A / B split" : "Model ◂ ▸ Satellite"}
             <input
               aria-label="Comparison split"
               type="range"

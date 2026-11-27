@@ -236,3 +236,24 @@ Reproduce with `python -m server.nowshera_validation compare`, which writes `val
   - It improves the uniform-roughness models: LISFLOOD-FP on 6 of 7 scenes, with none worse, and HEC-RAS on the falling limb, where 31 Aug passes the 0.5 target at 0.64.
   - It slightly worsens zoned HEC-RAS (mean 0.394 → 0.388). That case already over-floods at the peak (FAR 0.16–0.22), so the extra falling-limb water raises false alarms faster than it fills misses. This points at its roughness zoning, not at the inflow.
 - **Recommendation:** adopt the promoted inflow for all cases, and keep the zoned-roughness case flagged for roughness review.
+
+## Real satellite view during playback — 27 November 2026
+
+During playback, the lab's **Simulation** panel shows a **Real satellite view** card. It shows the real picture taken closest in time to the shown model frame, and says how far apart the two times are ("Same time", or "Taken 3 h before this model time"). With each picture comes an agreement map (blue: both see water; orange: only the satellite; red: only the model) and its scores, plus a film strip of every picture. The **On the map** buttons put the picture on the 3D map, either side by side with the model (slider) or beneath the model's water.
+
+**The pictures:**
+
+| Pictures | Count | Notes |
+| --- | --- | --- |
+| Sentinel-2 / Landsat 8, natural colour | 6 | 13 Aug (before the flood), 23, 28, 29 and 31 Aug, 2 Sep |
+| Sentinel-1 radar | 3 | 24 and 25 Aug, 5 Sep |
+| NASA MODIS Terra and Aqua, 7-2-1 false colour | 36 | Every morning and early afternoon, 19 Aug – 5 Sep; overpass times approximate |
+
+Together, every model hour has a real picture within about 10 h. The MODIS pictures are coarse (250–500 m) but daily. Only the Sentinel and Landsat scenes have scored water maps.
+
+**Data:**
+- **Build:** `python -m server.satellite_views build` writes `workspace/results/_satellite/nowshera-2022/` (not in git).
+- **API:** `GET /api/results/{id}/satellite`.
+- **Sources:**
+  - Sentinel and Landsat: read from Microsoft Planetary Computer.
+  - MODIS: NASA EOSDIS GIBS (free, no account).

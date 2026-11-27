@@ -301,3 +301,34 @@ export function download(
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 500);
 }
+
+/** `/api/results/{id}/satellite`: real satellite pictures of the event, paired with model frames. */
+export type SatelliteScene = {
+  id: string;
+  /** optical: Sentinel-2/Landsat true colour; radar: Sentinel-1; daily: coarse NASA MODIS 7-2-1. */
+  kind: "optical" | "radar" | "daily";
+  reference: boolean;
+  approximate_time: boolean;
+  time: string;
+  sensor: string;
+  image: Overlay;
+  water?: Overlay | null;
+  agreement?: Overlay;
+  frame_index: number;
+  frame_time: string;
+  frame_offset_h: number;
+  inside_model_period: boolean;
+  scores: {
+    csi: number | null;
+    pod: number | null;
+    far: number | null;
+    observed_km2: number;
+    model_km2: number;
+  } | null;
+};
+export type SatelliteReport = {
+  available: boolean;
+  reason?: string;
+  attribution?: string;
+  scenes: SatelliteScene[];
+};

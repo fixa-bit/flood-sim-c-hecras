@@ -1,0 +1,112 @@
+/* Model-time clock: 24-hour day/night dial (midnight top, midday bottom), translucent glass card. */
+.model-clock {
+  --mc-gold: #ffd27a;
+  --mc-blue: #8fa6ff;
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+  width: 196px;
+  margin: 0;
+  padding: 10px 12px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(6, 12, 28, 0.5), rgba(4, 8, 18, 0.66));
+  border: 1px solid rgba(143, 166, 255, 0.28);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(7px) saturate(1.25);
+  -webkit-backdrop-filter: blur(7px) saturate(1.25);
+  color: #e8eeff;
+  pointer-events: none;
+  user-select: none;
+  font-family: "Inter", system-ui, sans-serif;
+  transition: border-color 800ms ease, box-shadow 800ms ease, background 800ms ease;
+}
+.model-clock.is-day {
+  border-color: rgba(255, 210, 122, 0.42);
+  background: linear-gradient(180deg, rgba(40, 26, 6, 0.42), rgba(20, 12, 4, 0.62));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 26px rgba(255, 196, 110, 0.18), inset 0 1px 0 rgba(255, 240, 200, 0.1);
+}
+.model-clock.is-night { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 26px rgba(120, 140, 255, 0.16), inset 0 1px 0 rgba(200, 210, 255, 0.08); }
+.model-clock svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.mc-aura { fill: none; stroke-width: 3; opacity: 0.85; transition: stroke 800ms ease; }
+.is-day .mc-aura { stroke: rgba(255, 210, 122, 0.55); filter: drop-shadow(0 0 6px rgba(255, 196, 110, 0.8)); }
+.is-night .mc-aura { stroke: rgba(143, 166, 255, 0.5); filter: drop-shadow(0 0 6px rgba(120, 140, 255, 0.8)); }
+
+.mc-star { fill: #ffffff; opacity: 0.8; animation: mc-twinkle 3s ease-in-out infinite; }
+@keyframes mc-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+.mc-daylight { opacity: 0.95; }
+.mc-horizon { stroke: rgba(255, 244, 214, 0.65); stroke-width: 0.9; stroke-dasharray: 2 2.5; }
+.mc-noon-glow { opacity: 0.9; }
+.mc-moon-disc { fill: #e6ebff; filter: drop-shadow(0 0 5px rgba(200, 215, 255, 0.85)); }
+.mc-moon-shadow { fill: #0d1a40; }
+.mc-rim { fill: none; stroke: rgba(230, 236, 255, 0.45); stroke-width: 1.2; }
+
+.mc-tick { stroke: rgba(240, 244, 255, 0.35); stroke-width: 0.7; }
+.mc-tick.hour { stroke: rgba(240, 244, 255, 0.7); stroke-width: 1.1; }
+.mc-tick.major { stroke: #ffffff; stroke-width: 2; }
+.mc-hour-label { fill: #dfe6ff; font: 600 7.4px "Inter", system-ui, sans-serif; letter-spacing: 0.2px; }
+.mc-hour-label.key { fill: #ffffff; font: 800 7.8px "Inter", system-ui, sans-serif; letter-spacing: 0.6px; text-transform: uppercase; }
+.mc-hour24 { fill: rgba(255, 255, 255, 0.82); font: 700 7.6px "JetBrains Mono", Consolas, monospace; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.6px; }
+
+.mc-rotor { transform-origin: 112px 112px; transform-box: view-box; will-change: transform; }
+.mc-hand { stroke: #ffffff; stroke-width: 2.6; stroke-linecap: round; }
+.mc-hand-sun circle { fill: #ffd46b; stroke: #fff4cf; stroke-width: 1.2; }
+.mc-hand-sun line { stroke: #ffd46b; stroke-width: 1.8; stroke-linecap: round; }
+.mc-hand-sun { animation: mc-sun-spin 18s linear infinite; }
+@keyframes mc-sun-spin { to { transform: rotate(360deg); } }
+.mc-hand-moon circle { fill: #e6ebff; }
+.mc-hand-moon .mc-hand-moon-cut { fill: #13204a; }
+
+.mc-hub { fill: rgba(6, 12, 28, 0.92); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.2; }
+.is-day .mc-hub { stroke: var(--mc-gold); }
+.mc-hub-ampm { fill: #ffffff; font: 800 8.5px "Inter", system-ui, sans-serif; letter-spacing: 0.8px; }
+.is-day .mc-hub-ampm { fill: var(--mc-gold); }
+.is-night .mc-hub-ampm { fill: var(--mc-blue); }
+.mc-hub-date { fill: rgba(255, 255, 255, 0.8); font: 600 5.2px "Inter", system-ui, sans-serif; letter-spacing: 0.3px; }
+
+.mc-blip-dot { fill: #5ff2c4; stroke: #04130f; stroke-width: 0.6; }
+.mc-blip.sharp .mc-blip-dot { fill: #ff4d5e; }
+.mc-blip-halo { fill: none; stroke: #5ff2c4; stroke-width: 0.9; transform-box: fill-box; transform-origin: center; animation: mc-blip 2.2s ease-out infinite; }
+.mc-blip.sharp .mc-blip-halo { stroke: #ff4d5e; }
+@keyframes mc-blip { 0% { opacity: 0.8; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.9); } }
+
+.model-clock figcaption { margin-top: 2px; }
+.mc-readout { display: flex; align-items: baseline; justify-content: center; gap: 6px; flex-wrap: nowrap; }
+.mc-readout strong {
+  white-space: nowrap;
+  font: 600 26px/1 "JetBrains Mono", Consolas, monospace;
+  color: #ffffff;
+  letter-spacing: 1.5px;
+  font-variant-numeric: tabular-nums;
+}
+.is-day .mc-readout strong { text-shadow: 0 0 12px rgba(255, 196, 110, 0.6); }
+.is-night .mc-readout strong { text-shadow: 0 0 12px rgba(143, 166, 255, 0.6); }
+.mc-ampm { font-size: 14px; font-weight: 800; letter-spacing: 1px; }
+.is-day .mc-ampm { color: var(--mc-gold); }
+.is-night .mc-ampm { color: var(--mc-blue); }
+.mc-badge { align-self: center; margin-left: 2px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; white-space: nowrap; }
+.mc-badge.day { color: #3b2600; background: linear-gradient(180deg, #ffe08f, #ffbf55); box-shadow: 0 0 10px rgba(255, 196, 110, 0.55); }
+.mc-badge.night { color: #e6ebff; background: linear-gradient(180deg, #2c3f8f, #18245c); box-shadow: 0 0 10px rgba(120, 140, 255, 0.45); }
+.mc-colon { display: inline-block; margin: 0 1px; }
+.mc-colon.blink { animation: mc-blink 1.2s ease-in-out infinite; }
+@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+.mc-sub { display: flex; justify-content: space-between; gap: 6px; margin-top: 5px; font-size: 10.5px; color: #c4cdee; white-space: nowrap; }
+.is-day .mc-sub { color: #f0dcb4; }
+.mc-progress { margin-top: 7px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.mc-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fa6ff, #ffd27a); transition: width 300ms ease; }
+.mc-legend { margin-top: 6px; font-size: 10.5px; color: #c4cdee; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mc-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.mc-legend i.sharp { background: #ff4d5e; box-shadow: 0 0 5px #ff4d5e; }
+.mc-legend i.daily { background: #5ff2c4; box-shadow: 0 0 5px #5ff2c4; margin-left: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-rotor { transition: none !important; }
+  .mc-star, .mc-hand-sun, .mc-colon.blink, .mc-blip-halo { animation: none !important; }
+}
+@media (max-width: 640px) {
+  .model-clock { width: 146px; padding: 8px; right: 8px; bottom: 8px; }
+  .mc-readout strong { font-size: 19px; }
+  .mc-badge { display: none; }
+}
+.mc-hand-shadow { stroke: rgba(10, 14, 30, 0.75); stroke-width: 5.2; stroke-linecap: round; }

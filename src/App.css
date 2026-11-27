@@ -2816,3 +2816,121 @@
   color: #e3eeee;
   padding-left: 8px;
 }
+
+/* Real satellite view: the same moment as the shown model frame. */
+.satellite-check {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid #2a4149;
+  border-radius: 6px;
+  background: #0f1c22;
+}
+.sat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: #b9cdd3;
+  margin: 6px 0 8px;
+}
+.sat-meta strong { color: #e6f4ef; }
+.sat-gap {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.sat-gap.same { background: rgba(125, 225, 188, 0.16); color: #7de1bc; }
+.sat-gap.near { background: rgba(255, 200, 87, 0.14); color: #ffc857; }
+.sat-gap.far { background: rgba(240, 120, 100, 0.14); color: #f39a86; }
+.sat-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sat-figures figure { margin: 0; min-width: 0; }
+.sat-figures figcaption { margin-top: 4px; font-size: 11px; color: #8ea5ad; }
+.sat-frame {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0a1418;
+  border: 1px solid #22363e;
+}
+.sat-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: auto;
+  transition: opacity 260ms ease;
+}
+.sat-frame.dim > img:first-child { filter: grayscale(0.6) brightness(0.55); }
+.sat-frame .sat-layer { image-rendering: pixelated; }
+.sat-key { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.sat-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 2px; vertical-align: -1px; }
+.sat-key i.both { background: rgb(37, 110, 235); }
+.sat-key i.sat { background: rgb(255, 170, 0); }
+.sat-key i.model { background: rgb(230, 40, 60); }
+.sat-score { font-size: 12px; color: #c9dad5; margin: 6px 0; line-height: 1.5; }
+.sat-score strong { color: #ffffff; }
+.sat-hint { font-size: 12px; color: #ffc857; margin: 6px 0; }
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #7de1bc;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+.sat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 11px;
+  color: #b9cdd3;
+}
+.sat-follow { display: inline-flex; align-items: center; gap: 6px; }
+.sat-mapmode { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.sat-mapmode button {
+  background: #15262d;
+  border: 1px solid #2a4149;
+  border-radius: 4px;
+  color: #b9cdd3;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+.sat-mapmode button.active { border-color: #7de1bc; color: #e6f4ef; background: rgba(125, 225, 188, 0.12); }
+.sat-strip {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.sat-thumb {
+  flex: 0 0 auto;
+  width: 58px;
+  padding: 0;
+  background: none;
+  border: 1px solid #22363e;
+  border-radius: 4px;
+  overflow: hidden;
+  color: #b9cdd3;
+  font-size: 10px;
+  text-align: center;
+  cursor: pointer;
+}
+.sat-thumb img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.sat-thumb span, .sat-thumb small { display: block; line-height: 1.3; }
+.sat-thumb small { color: #738d98; font-size: 9px; }
+.sat-thumb.optical, .sat-thumb.radar { border-color: #3f6b5d; }
+.sat-thumb.current { border-color: #7de1bc; box-shadow: 0 0 0 1px #7de1bc, 0 0 10px rgba(125, 225, 188, 0.45); }
+.sat-credit { font-size: 10px; color: #607a84; }

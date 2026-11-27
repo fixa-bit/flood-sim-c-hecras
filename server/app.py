@@ -172,6 +172,18 @@ def result_detail(result_id: str = FastApiPath(pattern=r"^[A-Za-z0-9_-]{1,200}$"
 RESULT_ID = FastApiPath(pattern=r"^[A-Za-z0-9_-]{1,200}$")
 
 
+@app.get("/api/results/{result_id}/satellite")
+def result_satellite(result_id: str = RESULT_ID):
+    """Real satellite pictures of the event, each paired with the nearest model frame and scored."""
+    from .satellite_views import scene_report
+    if not (ROOT / "results" / result_id / "manifest.json").is_file():
+        raise HTTPException(404, "Unknown result")
+    try:
+        return scene_report(result_id)
+    except (ValueError, OSError) as exc:
+        return {"available": False, "reason": str(exc), "scenes": []}
+
+
 @app.get("/api/results/{result_id}/exposure")
 def result_exposure(result_id: str = RESULT_ID):
     from .exposure import compute_exposure

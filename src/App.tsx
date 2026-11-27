@@ -32,6 +32,11 @@ import { scenarioCaseValues } from "./lib/scenarioCase";
 import { sameScenario } from "./lib/scenarioMatch";
 import { comparisonFrame as findComparisonFrame } from "./lib/comparison";
 import { usePlayback } from "./hooks/usePlayback";
+import { useSatellite } from "./hooks/useSatellite";
+import ModelClock from "./components/ModelClock";
+import { FRAME_MS } from "./hooks/usePlayback";
+import SatelliteCheck, { bestScene } from "./components/SatelliteCheck";
+import type { SatelliteMapMode } from "./components/SatelliteCheck";
 import { useResultDetails } from "./hooks/useResultDetails";
 import { useExposureLayers, useResultContext } from "./hooks/useResultContext";
 import { ImpactPanel } from "./components/ImpactPanel";
@@ -240,6 +245,19 @@ function App() {
     }
     wasPlaying.current = playback.playing;
   }, [playback.playing, dockTab]);
+  // Real satellite pictures of the same moment as the shown model frame.
+  const satellite = useSatellite(showResults ? resultId : undefined);
+  const [satFollow, setSatFollow] = useState(true);
+  const [satPreferSharp, setSatPreferSharp] = useState(true);
+  const [satPinned, setSatPinned] = useState<string>();
+  const [satMapMode, setSatMapMode] = useState<SatelliteMapMode>("off");
+  const satScenes = satellite?.scenes ?? [];
+  const satScene =
+    (!satFollow && satScenes.find((s) => s.id === satPinned)) ||
+    bestScene(satScenes, frame?.time, satPreferSharp);
+  useEffect(() => {
+    if (playback.playing) setSatFollow(true);
+  }, [playback.playing]);
   const dockTabsRef = useRef<HTMLDivElement>(null);
   const [dockIndicator, setDockIndicator] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
@@ -816,8 +834,12 @@ function App() {
                     domain={showResults ? undefined : domain}
                     overlay={showResults ? frame?.fields[field] : undefined}
                     compare={
-                      showResults ? comparisonFrame?.fields[field] : undefined
+                      showResults && satMapMode !== "split"
+                        ? comparisonFrame?.fields[field]
+                        : undefined
                     }
+                    satellite={showResults ? satScene?.image : undefined}
+                    satelliteMode={satMapMode}
                     observed={
                       showResults &&
                       showObserved &&
@@ -847,7 +869,27 @@ function App() {
                     }
                     frameIndex={playback.frameIndex}
                     onStation={selectStation}
-                  />
+                  >
+                    {showResults && (
+                      <ModelClock
+                        time={frame?.time}
+                        nextTime={result.frames[playback.frameIndex + 1]?.time}
+                        start={result.frames[0]?.time}
+                        end={result.frames[result.frames.length - 1]?.time}
+                        lat={result.scenario.outlet.lat}
+                        lon={result.scenario.outlet.lon}
+                        playing={playback.playing}
+                        frameMs={FRAME_MS / playback.speed}
+                        markers={satScenes
+                          .filter((s) => !s.reference)
+                          .map((s) => ({
+                            time: s.time,
+                            sharp: s.kind !== "daily",
+                            label: `${s.sensor} satellite picture`,
+                          }))}
+                      />
+                    )}
+                  </Globe>
                 </Suspense>
                 {loadingResult && (
                   <div className="inline-note" role="status">
@@ -1045,6 +1087,24 @@ function App() {
                   className={`dock-panel live-panel${dockSwitch > 0 ? " dock-enter" : ""}`}
                   hidden={!dockOpen || dockTab !== "live"}
                 >
+                  {showResults && (
+                    <SatelliteCheck
+                      report={satellite}
+                      scene={satScene}
+                      frameTime={frame?.time}
+                      follow={satFollow}
+                      onFollow={setSatFollow}
+                      preferSharp={satPreferSharp}
+                      onPreferSharp={setSatPreferSharp}
+                      onPick={(scene) => {
+                        setSatPinned(scene.id);
+                        setSatFollow(false);
+                      }}
+                      onSeek={playback.seek}
+                      mapMode={satMapMode}
+                      onMapMode={setSatMapMode}
+                    />
+                  )}
                   {showResults && (
                     <ResizablePane label="exposure and streams">
                       <ImpactPanel
