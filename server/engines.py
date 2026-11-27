@@ -50,6 +50,18 @@ SITE_CASES = [
         "The Warsak case requires the exact LISFLOOD-FP build recorded in its preparation review.",
         "External engine completed below Warsak Dam; numerical checks passed. Exploratory and uncalibrated; no downstream gauge to score against.",
         module_name="warsak"),
+    PublicCase(
+        "LISFLOOD-FP", "tarbela-screening.json", "tarbela", "lisflood_fp",
+        "Use the current prepared Tarbela below-dam case.",
+        "The Tarbela case requires the exact LISFLOOD-FP build recorded in its preparation review.",
+        "External engine completed below Tarbela Dam from WAPDA daily outflow; numerical checks passed. Exploratory and uncalibrated; no downstream gauge to score against.",
+        module_name="tarbela"),
+    PublicCase(
+        "LISFLOOD-FP", "marala-screening.json", "marala", "lisflood_fp",
+        "Use the current prepared Marala barrage case.",
+        "The Marala case requires the exact LISFLOOD-FP build recorded in its preparation review.",
+        "External engine completed through Marala Barrage from WAPDA daily inflow; numerical checks passed. Exploratory and uncalibrated; no downstream gauge to score against.",
+        module_name="marala"),
 ]
 
 

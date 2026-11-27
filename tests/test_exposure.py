@@ -191,3 +191,26 @@ def test_hecras_inflow_lines_come_from_flow_hydrograph_boundaries(tmp_path):
     (line,) = tributaries.inflow_boundaries("HEC-RAS 2D", tmp_path)
     assert line["name"] == "HMS Inflow"
     assert list(line["line"].coords) == [(767900, 3770600), (767900, 3770200)]
+
+
+def test_exposure_regions_cover_every_hydraulic_site_and_nothing_between():
+    regions = exposure.exposure_regions()
+    assert set(regions) == {"nowshera-warsak", "tarbela", "marala"}
+    assert exposure.envelope(regions) == [71.10, 32.45, 74.72, 34.38]
+    # A 0.1° grid over the envelope: Islamabad (73.05 E, 33.70 N) lies between the
+    # Tarbela and Marala windows and must be masked; each site's outlet must not be.
+    transform = from_origin(71.10, 34.38, .1, .1)
+    mask = exposure.region_mask(transform, (20, 37), regions)
+
+    def cell(lon, lat):
+        return mask[int((34.38 - lat) / .1), int((lon - 71.10) / .1)]
+    assert not cell(73.05, 33.70)
+    assert cell(71.98, 34.01) and cell(72.70, 34.09) and cell(74.46, 32.67)
+
+
+def test_overpass_query_asks_for_each_region_box():
+    query = exposure.overpass_query({"a": [71, 33, 72, 34], "b": [74, 32, 75, 33]})
+    assert query.count("nwr[") == 2 and "(33,71,34,72)" in query and "(32,74,33,75)" in query
+    assert query.startswith("[out:json]") and query.endswith("out center tags;")
+    # A single box still works for callers that pass one.
+    assert exposure.overpass_query([71, 33, 72, 34]).count("nwr[") == 1

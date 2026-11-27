@@ -28,7 +28,7 @@ def preflight(s: Scenario):
     def add(key, passed, detail):
         checks.append({"key": key, "passed": bool(passed), "detail": detail})
     site = site_of(s)
-    add("pilot", s.outlet.station_id in SITE_CATALOGS, "Hydraulic runs support the prepared Nowshera and Warsak sites; other stations and custom outlets support planning only.")
+    add("pilot", s.outlet.station_id in SITE_CATALOGS, "Hydraulic runs support the prepared Nowshera, Warsak, Tarbela and Marala sites; other stations and custom outlets support planning only.")
     required = ["dem", "hydrography", "catchment", "soil", "landcover"]
     required += ["inflow"] if s.forcing.mode == "inflow_hydrograph" else ["rainfall"]
     if s.forcing.soil_moisture == "SMAP":

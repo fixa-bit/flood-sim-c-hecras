@@ -54,18 +54,60 @@ def normal_depth(discharge, width, slope, manning=.035):
     return (low + high) / 2
 
 
-def channel_profile(dem, fraction, surface, affine):
+# The grid edge where the river enters; it leaves through the opposite edge.
+OPPOSITE = {"W": "E", "E": "W", "N": "S", "S": "N"}
+SIDE_NAMES = {"W": "west", "E": "east", "N": "north", "S": "south"}
+
+
+def to_view(values, inlet="W"):
+    """View of a north-up grid with the inlet edge as column 0 and the outlet as the last column."""
+    if inlet == "W":
+        return values
+    if inlet == "E":
+        return values[:, ::-1]
+    if inlet == "N":
+        return values.T
+    if inlet == "S":
+        return values[::-1, :].T
+    raise ValueError(f"Unknown inlet side {inlet!r}; use W, E, N or S.")
+
+
+def from_view(values, inlet="W"):
+    """Inverse of to_view: back to the north-up grid."""
+    if inlet == "S":
+        return values.T[::-1, :]
+    return to_view(values, inlet)
+
+
+def view_to_grid(rows, cols, shape, inlet="W"):
+    """Map (row, column) indexes in the to_view frame back to the north-up grid of `shape`."""
+    if inlet == "W":
+        return rows, cols
+    if inlet == "E":
+        return rows, shape[1] - 1 - cols
+    if inlet == "N":
+        return cols, rows
+    if inlet == "S":
+        return shape[0] - 1 - cols, rows
+    raise ValueError(f"Unknown inlet side {inlet!r}; use W, E, N or S.")
+
+
+def channel_profile(dem, fraction, surface, affine, inlet="W"):
     """Mapped-water corridor, centerline and monotone surface profile.
 
     Needs no discharge, so a site can be checked before its inflow exists.
+    `inlet` is the grid edge where the river enters (default west); it must
+    leave through the opposite edge. Returned indexes are on the north-up grid.
     """
+    grid_shape = dem.shape
+    dem, fraction, surface = (to_view(a, inlet) for a in (dem, fraction, surface))
     cell = float(affine.a)
     components, _ = label(fraction >= .25)  # Four-connected resolved water only.
     west = set(components[:, 0]) - {0}
     east = set(components[:, -1]) - {0}
     spans = west & east
     if len(spans) != 1:
-        raise ValueError("Mapped water must contain one unambiguous west-to-east connected corridor.")
+        raise ValueError(f"Mapped water must contain one unambiguous {SIDE_NAMES[inlet]}-to-{SIDE_NAMES[OPPOSITE[inlet]]} connected corridor.")
     corridor = components == spans.pop()
     rows, cols = np.where(corridor)
     if not np.isfinite(surface[corridor]).all():
@@ -121,12 +163,16 @@ def channel_profile(dem, fraction, surface, affine):
     slope = float((levels[0] - levels[-1]) / (centers[-1] - centers[0]))
     if not 0 < slope < .02:
         raise ValueError("Mapped water-surface profile does not support a downstream slope.")
+    if inlet != "W":
+        rows, cols = view_to_grid(rows, cols, grid_shape, inlet)
+        path_rc = np.column_stack(view_to_grid(path_rc[:, 0], path_rc[:, 1], grid_shape, inlet))
+        corridor = from_view(corridor, inlet)
     return {"corridor": corridor, "rows": rows, "cols": cols, "path_rc": path_rc, "chainage": chainage,
             "positions": positions, "centers": centers, "widths": widths, "levels": levels, "slope": slope}
 
 
-def condition_channel(dem, fraction, surface, affine, discharge):
-    profile = channel_profile(dem, fraction, surface, affine)
+def condition_channel(dem, fraction, surface, affine, discharge, inlet="W"):
+    profile = channel_profile(dem, fraction, surface, affine, inlet)
     corridor, rows, cols, path_rc = profile["corridor"], profile["rows"], profile["cols"], profile["path_rc"]
     chainage, positions, centers = profile["chainage"], profile["positions"], profile["centers"]
     widths, levels, slope = profile["widths"], profile["levels"], profile["slope"]
@@ -149,7 +195,7 @@ def condition_channel(dem, fraction, surface, affine, discharge):
     return conditioned, corridor, path_rc, report
 
 
-def warmup_review(mass, sections, first_depth, corridor, centerline, seconds, baseflow):
+def warmup_review(mass, sections, first_depth, corridor, centerline, seconds, baseflow, inlet="W"):
     recent = (mass[:, 0] >= seconds - 6 * 3600) & (mass[:, 0] <= seconds + 20.001)
     samples = mass[recent]
     flows = sections[recent, 1:].sum(axis=1)
@@ -160,6 +206,7 @@ def warmup_review(mass, sections, first_depth, corridor, centerline, seconds, ba
     storage_change = float(np.ptp(samples[:, 5]) / max(float(samples[-1, 5]), 1))
     wet = first_depth > .05
     components, _ = label(wet & corridor)
+    components = to_view(components, inlet)
     connected = bool((set(components[:, 0]) & set(components[:, -1])) - {0})
     center_wet = float(np.mean(wet[centerline[:, 0], centerline[:, 1]]))
     review = {"duration_seconds": seconds, "constant_initial_modeled_flow_m3s": baseflow,

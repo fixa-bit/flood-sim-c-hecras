@@ -119,7 +119,8 @@ def test_missing_inputs_block_compute(isolated, scenario):
 
 
 def test_other_station_blocked_even_with_installed_runtime(isolated, scenario):
-    scenario.outlet.station_id = "tarbela"
+    # Kohala has no prepared hydraulic site (Tarbela and Marala now do).
+    scenario.outlet.station_id = "kohala"
     assert not worker.preflight(scenario)["checks"][0]["passed"]
 
 

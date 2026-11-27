@@ -13,10 +13,31 @@ Neither changes a model, a binding or a published result. Exposure layers live i
 
 | Layer | Product | Licence | Notes |
 | --- | --- | --- | --- |
-| Population | [WorldPop Global2 R2024B, Pakistan 2022, constrained ~100 m](https://data.worldpop.org/GIS/Population/Global_2015_2030/R2024B/2022/PAK/v1/100m/constrained/pak_pop_2022_CN_100m_R2024B_v1.tif) | CC BY 4.0 | Modelled residential counts constrained to mapped settlements; the event year. Clipped to the pilot bounds (71.72–72.24 °E, 33.79–34.23 °N): about 3.63 million people. |
-| Facilities | OpenStreetMap amenities `hospital`, `clinic`, `doctors`, `school`, `college`, `university`, `police`, `fire_station` via the Overpass API | ODbL 1.0 | 90 in the pilot bounds (32 health, 41 education, 17 emergency). Volunteered mapping, so **coverage is incomplete**, especially for schools. Areas are represented by their centre. |
+| Population | [WorldPop Global2 R2024B, Pakistan 2022, constrained ~100 m](https://data.worldpop.org/GIS/Population/Global_2015_2030/R2024B/2022/PAK/v1/100m/constrained/pak_pop_2022_CN_100m_R2024B_v1.tif) | CC BY 4.0 | Modelled residential counts constrained to mapped settlements; the event year. Clipped to the hydraulic site windows only (see Coverage below): about 16.1 million people in all. |
+| Facilities | OpenStreetMap amenities `hospital`, `clinic`, `doctors`, `school`, `college`, `university`, `police`, `fire_station` via the Overpass API | ODbL 1.0 | 610 in the site windows (190 health, 332 education, 88 emergency). Volunteered mapping, so **coverage is incomplete**, especially for schools. Areas are represented by their centre. |
 
 `python -m server.exposure acquire` downloads both, writes `workspace/exposure/layers.json` with source and file SHA-256s, and renders a population-density overlay (people/km²; classes <250, 250–1k, 1k–5k, 5k–20k, >20k).
+
+### Coverage
+
+Both layers cover every hydraulic site window and nothing between them. Islamabad, Rawalpindi and Sialkot's surroundings outside the Marala window are therefore left out. Population cells outside the windows are blank in the overlay. The facility query asks Overpass for each window separately.
+
+| Window | Bounds (°E, °N) | Residents (WorldPop 2022) |
+| --- | --- | ---: |
+| Nowshera + Warsak | 71.10–72.24, 33.79–34.38 | 11,434,703 |
+| Tarbela | 72.44–72.96, 33.87–34.31 | 1,864,327 |
+| Marala | 74.21–74.72, 32.45–32.89 | 2,783,498 |
+
+The Tarbela and Marala windows come from `server/tarbela.py` and `server/marala.py`. They were added on 10 November 2026. Recomputed Nowshera exposure numbers are unchanged. Marala has no viewer terrain, so its 3D columns stand at 0 m, the height the globe draws there.
+
+First exposure results for the two new sites. Residents are those inside each model grid, and the peak counts people in water at least 0.3 m deep:
+
+| Result | Residents in model extent | Peak in ≥ 0.3 m water | Facilities flooded |
+| --- | ---: | ---: | ---: |
+| Tarbela below-dam screening | 612,243 | 86 (27 Aug 09:00 UTC) | 0 of 13 |
+| Marala barrage screening | 1,333,766 | 166 (16 Aug 09:00 UTC) | 0 of 70 |
+
+These are low because the daily-forced cases keep both rivers almost entirely in their mapped channels (see [Tarbela and Marala sites](TARBELA_MARALA_SITES.md)).
 
 ### Method
 

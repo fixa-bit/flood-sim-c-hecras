@@ -11,6 +11,8 @@ export type Result = {
   scenario: Scenario;
   scenario_sha256: string;
   engine: string;
+  /** Optional display name; never part of the scenario or its hash. */
+  display_label?: string;
   terrain_sha256: string;
   validation_status: string;
   validation_passed: boolean;
@@ -224,6 +226,9 @@ export class CancelledError extends Error {
   }
 }
 
+/** API address relative to where the app is served ("/" standalone, "/flood-sim/" inside the FloodGuard portal). */
+export const apiUrl = (path: string) => `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, "")}`;
+
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -233,7 +238,7 @@ export async function api<T>(
   let raw: string;
   try {
     response = await fetch(
-      `/api/${path}`,
+      apiUrl(path),
       body === undefined
         ? { signal: options.signal }
         : {

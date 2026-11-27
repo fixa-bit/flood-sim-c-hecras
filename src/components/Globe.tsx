@@ -41,6 +41,7 @@ import type {
   PopulationColumns,
   Tributary,
 } from "../lib/api";
+import { apiUrl } from "../lib/api";
 import { columnCount } from "../lib/exposure";
 
 type RiverContext = {
@@ -336,7 +337,7 @@ export default function Globe({
             setError("Terrain could not load. Using the ellipsoid.");
         });
       if (!promise) {
-        void fetchWithRetry("/api/terrain/metadata")
+        void fetchWithRetry(apiUrl("terrain/metadata"))
           .then((response) => response.json())
           .then((meta) => {
             if (stopped || !meta.available) return;
@@ -352,7 +353,7 @@ export default function Globe({
                 return new Float32Array(bytes.buffer);
               }
               const response = await fetchWithRetry(
-                `/api/terrain/${level}/${x}/${y}.bin`,
+                apiUrl(`terrain/${level}/${x}/${y}.bin`),
               );
               if (!response.ok)
                 throw new Error("Local terrain tile unavailable");
@@ -445,7 +446,7 @@ export default function Globe({
   useEffect(() => {
     const controller = new AbortController();
     const [lon, lat] = riverKey.split(",");
-    void fetch(`/api/river-context?lon=${lon}&lat=${lat}`, {
+    void fetch(apiUrl(`river-context?lon=${lon}&lat=${lat}`), {
       signal: controller.signal,
     })
       .then((response) => response.json())
@@ -677,7 +678,7 @@ export default function Globe({
   useEffect(() => {
     if (!showFacilities || facilities) return;
     const controller = new AbortController();
-    void fetch("/api/exposure/facilities", { signal: controller.signal })
+    void fetch(apiUrl("exposure/facilities"), { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : { features: [] }))
       .then((data: { features: FacilityFeature[] }) =>
         setFacilities(data.features),

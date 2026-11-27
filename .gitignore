@@ -30,3 +30,6 @@ playwright-report/
 *.njsproj
 *.sln
 *.sw?
+
+# Build of this app for the FloodGuard portal (/flood-sim/), made by its scripts/build-flood-sim.mjs
+dist-portal

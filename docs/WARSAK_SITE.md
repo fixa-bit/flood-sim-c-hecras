@@ -69,4 +69,4 @@ Running the case publishes it through the shared LISFLOOD checks, with the model
 
 ## Exposure layers
 
-Population (WorldPop 2022) and OpenStreetMap facilities now cover both sites: 71.10–72.24 E, 33.79–34.38 N. That is 11.4 million residents and 420 facilities. Stream names are looked up around both reaches. Recomputed Nowshera exposure numbers are unchanged.
+Population (WorldPop 2022) and OpenStreetMap facilities now cover both sites: 71.10–72.24 E, 33.79–34.38 N. That is 11.4 million residents and 420 facilities. Tarbela and Marala were added later; see [exposure coverage](EXPOSURE_AND_TRIBUTARIES.md#coverage). Stream names are looked up around both reaches. Recomputed Nowshera exposure numbers are unchanged.

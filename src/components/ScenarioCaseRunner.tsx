@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import type { Scenario } from "../data/scenarios";
+import { PILOT_ID } from "../data/network";
+import { STATION_BY_ID } from "../data/stations";
 
 export type ScenarioCase = { key: string; label: string; scenario: Scenario };
 export type CaseOutcome = {
@@ -31,7 +33,7 @@ export function ScenarioCaseRunner({
   /** Present while a load/prepare request can still be aborted. */
   onCancel?: () => void;
 }) {
-  const [selected, setSelected] = useState("current");
+  const [choice, setSelected] = useState<string | null>(null);
   const [values, setValues] = useState("");
   const [fileName, setFileName] = useState("");
   const [fileError, setFileError] = useState("");
@@ -41,9 +43,11 @@ export function ScenarioCaseRunner({
     "",
   );
   const fileInput = useRef<HTMLInputElement>(null);
-  const base = (cases.find((item) => item.key === selected) ?? cases[0])
-    .scenario;
-  const disabled = !connected || !!busy || reading || !!fileError;
+  const stationOf = (s: Scenario) => s.outlet.station_id ?? "";
+  // `cases` holds only the station being edited: its examples, prepared cases
+  // and saved drafts (filtered in App).
+  const current = cases.find((item) => item.key === "current")?.scenario;
+  const station = current ? stationOf(current) : "";
   const preparedCases = cases.filter((item) =>
     item.key.startsWith("prepared:"),
   );
@@ -53,6 +57,53 @@ export function ScenarioCaseRunner({
   const preparedRas = preparedCases.find(
     (item) => item.scenario.hydraulics.engine === "HEC-RAS 2D",
   );
+  // A station without a prepared model (Kohala, a custom outlet, Warsak until
+  // its release record) has no scenario case: only supplied JSON values apply.
+  const noCase = !preparedCases.length;
+  const isPrepared = (s: Scenario) =>
+    preparedCases.some(
+      (item) => JSON.stringify(item.scenario) === JSON.stringify(s),
+    );
+  const pilotQuickCase = prepared && stationOf(prepared.scenario) === PILOT_ID;
+  // Until a case is chosen, a station with a runnable case (Tarbela, Marala)
+  // starts from it, so Prepare & run works straight away. The pilot keeps its
+  // current draft. Choosing another station clears the choice and the engine
+  // override (React's adjust-state-on-change pattern).
+  const [selectedStation, setSelectedStation] = useState(station);
+  if (selectedStation !== station) {
+    setSelectedStation(station);
+    setSelected(null);
+    setEngine("");
+  }
+  const selected =
+    choice ?? (prepared && !pilotQuickCase ? prepared.key : "current");
+  const base = (
+    (noCase ? undefined : cases.find((item) => item.key === selected)) ??
+    cases[0]
+  ).scenario;
+  const disabled =
+    !connected || !!busy || reading || !!fileError || (noCase && !values);
+  // LISFLOOD-FP is the default engine. Where the chosen engine has no prepared
+  // model at this station (HEC-RAS at Tarbela and Marala), the run falls back
+  // to LISFLOOD-FP instead of being refused.
+  const chosenEngine = engine || base.hydraulics.engine;
+  const stationEngines = new Set(
+    preparedCases.map((item) => item.scenario.hydraulics.engine),
+  );
+  const fallback =
+    chosenEngine !== "LISFLOOD-FP" &&
+    !stationEngines.has(chosenEngine) &&
+    stationEngines.has("LISFLOOD-FP");
+  const runEngine = fallback ? "LISFLOOD-FP" : engine || undefined;
+  const stationName = STATION_BY_ID[station]?.name ?? "this outlet";
+  const noCaseText =
+    station === "warsak"
+      ? "No runnable scenario case for Warsak yet. Its below-dam model is prepared and waits for a continuous dam-release record."
+      : `No scenario case for ${stationName}. No hydraulic model is prepared here; runnable cases exist for Nowshera, Tarbela and Marala.`;
+  // A station example (e.g. "Example · Marala 2022") is not the prepared case,
+  // so running it is refused for want of a matching model binding.
+  const unpreparedSiteBase =
+    !pilotQuickCase && !values && !isPrepared(base) && prepared;
 
   async function readFile(file: File) {
     setReading(true);
@@ -88,6 +139,11 @@ export function ScenarioCaseRunner({
         the values, prepares the domain and checks the model before starting
         compute.
       </p>
+      {noCase && (
+        <p className="case-none" role="status">
+          {noCaseText}
+        </p>
+      )}
       {prepared && (
         <div className="case-ready">
           <button
@@ -105,7 +161,9 @@ export function ScenarioCaseRunner({
             Load runnable public case
           </button>
           <span>
-            LISFLOOD-FP · 100 m grid · warmed river · estimated bed depths
+            {pilotQuickCase
+              ? "LISFLOOD-FP · 100 m grid · warmed river · estimated bed depths"
+              : `${prepared.label.replace(/^Runnable · /, "")} · LISFLOOD-FP · 100 m grid`}
           </span>
         </div>
       )}
@@ -132,19 +190,25 @@ export function ScenarioCaseRunner({
         <label>
           Base scenario case
           <select
-            value={selected}
-            disabled={!!busy || reading}
+            value={noCase ? "current" : selected}
+            disabled={!!busy || reading || noCase}
             onChange={(event) => {
               setSelected(event.target.value);
+              // A new case runs on its own engine unless one is chosen again.
+              setEngine("");
               setFileError("");
               onChange();
             }}
           >
-            {cases.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
+            {noCase ? (
+              <option value="current">No scenario case for {stationName}</option>
+            ) : (
+              cases.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label}
+                </option>
+              ))
+            )}
           </select>
         </label>
         <button
@@ -171,18 +235,17 @@ export function ScenarioCaseRunner({
         Engine for this run
         <select
           value={engine}
-          disabled={!!busy || reading}
+          disabled={!!busy || reading || (noCase && !values)}
           onChange={(event) => {
             const choice = event.target.value as typeof engine;
             setEngine(choice);
             // Only canonical public cases have a known prepared counterpart.
             // Custom drafts keep their inputs and need their own binding.
-            const canonical = [prepared, preparedRas].some(
-              (item) =>
-                item && JSON.stringify(item.scenario) === JSON.stringify(base),
-            );
+            const canonical = isPrepared(base);
             const matching = preparedCases.find(
-              (item) => item.scenario.hydraulics.engine === choice,
+              (item) =>
+                item.scenario.hydraulics.engine === choice &&
+                stationOf(item.scenario) === stationOf(base),
             );
             if (canonical && matching && base.hydraulics.engine !== choice)
               setSelected(matching.key);
@@ -196,8 +259,10 @@ export function ScenarioCaseRunner({
       </label>
       <p className="case-help">
         An explicit engine choice overrides the case and JSON engine. Each
-        engine needs its own prepared model. Public cases select the matching
-        prepared case when switching engines. Custom drafts keep their inputs
+        engine needs its own prepared model; LISFLOOD-FP is the default, and a
+        run uses it wherever the chosen engine is not prepared at the station.
+        Public cases select the matching prepared case when switching engines.
+        Custom drafts keep their inputs
         and require a matching model binding in Hydraulic model.
       </p>
       <details
@@ -244,19 +309,32 @@ export function ScenarioCaseRunner({
           </button>
         )}
       </details>
+      {fallback && (
+        <p className="case-help case-engine-hint" role="note">
+          {stationName} has no prepared {chosenEngine} model, so this run uses
+          LISFLOOD-FP.
+        </p>
+      )}
+      {unpreparedSiteBase && (
+        <p className="case-help case-site-hint">
+          This base case has no prepared model of its own. To run this station,
+          choose “{unpreparedSiteBase.label}” above, or use Load runnable public
+          case.
+        </p>
+      )}
       {fileName && <p className="case-file-name">File ready: {fileName}</p>}
       <div className="case-actions">
         <button
           className="secondary-button"
           disabled={disabled}
-          onClick={() => void onApply(base, values, false, engine || undefined)}
+          onClick={() => void onApply(base, values, false, runEngine)}
         >
           {busy === "Case load" ? "Loading case…" : "Load case values"}
         </button>
         <button
           className="primary-button"
           disabled={disabled}
-          onClick={() => void onApply(base, values, true, engine || undefined)}
+          onClick={() => void onApply(base, values, true, runEngine)}
         >
           {busy === "Case run" ? "Preparing case…" : "Prepare & run case"}
         </button>
@@ -267,8 +345,10 @@ export function ScenarioCaseRunner({
         )}
       </div>
       <p className="case-help">
-        Hydraulic runs support the Nowshera pilot; the Warsak below-dam case is
-        prepared and waits for a continuous dam-release record. Complete inflows
+        Hydraulic runs support the Nowshera pilot and the Tarbela and Marala
+        screening cases, which are forced by WAPDA daily values. The Warsak
+        below-dam case is prepared and waits for a continuous dam-release
+        record. Complete inflows
         and a prepared model matching these values are required. Play becomes
         available when timestamped flood results are published.
       </p>

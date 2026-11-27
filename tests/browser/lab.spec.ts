@@ -45,9 +45,10 @@ test("upstream station selection changes downstream receptors", async ({
   await expect(page.locator(".network-section")).toContainText(
     "Attock → Kalabagh → Chashma → Taunsa",
   );
+  // Tarbela is a prepared screening site, so its own note replaces the planning-only text.
   await expect(
     page.getByText(
-      "Planning available. Hydraulic compute is limited to the Nowshera and Warsak sites.",
+      /^Indus below Tarbela Dam: a LISFLOOD-FP screening case forced by WAPDA's daily outflow/,
     ),
   ).toBeVisible();
 });

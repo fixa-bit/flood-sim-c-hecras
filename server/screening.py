@@ -44,7 +44,7 @@ LIMITATIONS = [
     "WorldCover water footprints and a monotone FABDEM water-surface profile define estimated channel geometry. Bed levels use rectangular Manning normal depths at the initial modeled inflow; they are not surveyed or fitted to held-out observations. Terrain outside the mapped-water corridor is unchanged.",
     "100 m terrain averaging, estimated bathymetry, assumed land-cover roughness, zero rainfall/infiltration and a free downstream boundary are explicit screening assumptions. Surveyed structures and levee operations remain unavailable.",
     "A 72-hour constant-flow numerical warm-up precedes the displayed flood period. The starting HEC-HMS flow is an initialization assumption, not an observed pre-event hydrograph. Only converged flood-period frames are published. Depth includes river water, not only additional flood depth above normal water.",
-    "Independent water levels and a matched satellite flood extent are unavailable. Numerical checks do not validate real-world inundation.",
+    "Independent water levels are unavailable. Sentinel-1/2 and Landsat water maps are scored separately (docs/NOWSHERA_VALIDATION.md); numerical checks alone do not validate real-world inundation.",
 ]
 
 
@@ -69,24 +69,26 @@ def _ascii(path, values, affine):
 
 def modeled_inflows(target):
     """Keep measured snapshots and interpolated/model-derived values distinguishable."""
-    report = read_json(STUDY / "routing-calibration.json")
-    source = STUDY / "hms-nowshera-hourly-modeled.csv"
-    if not report or file_hash(source) != report["output_csv_sha256"]:
-        raise ValueError("Recompute/review the HEC-HMS study; its output hash does not match the calibration report.")
-    routed = _rows(source)
+    from .promoted_inflow import current
+    inflow = current()
+    routed = _rows(inflow["hms_csv"])
+    from .metrics import gauge_metrics
+    modeled = {row["time"]: float(row["discharge_m3s"]) for row in routed}
+    held = _rows(STUDY / "nowshera-heldout-observations.csv")
+    report = {"output_csv_sha256": inflow["sha256"], "label": inflow["label"], "scores": {split: gauge_metrics(
+        [float(r["observed_m3s"]) for r in held if r["split"] == split], [modeled[r["time"]] for r in held if r["split"] == split])
+        for split in ["calibration", "validation"]}}
     times = [datetime.fromisoformat(row["time"]) for row in routed]
     flows = np.array([float(row["discharge_m3s"]) for row in routed])
     if len(times) != 385 or times[0] != START or times[-1] != END or any(b - a != timedelta(hours=1) for a, b in zip(times, times[1:])):
         raise ValueError("The modeled inflow must cover the complete 385-hourly-ordinate study window without gaps.")
     if not np.isfinite(flows).all() or np.any(flows < 0) or any(row["value_type"] != "modeled" for row in routed):
         raise ValueError("Expected finite, nonnegative and explicitly modeled HEC-HMS discharges.")
-    upstream = STUDY / "upstream-hourly-interpolated.csv"
-    if file_hash(upstream) != report["boundary_csv_sha256"]:
-        raise ValueError("The upstream inputs changed after HEC-HMS calibration.")
+    upstream = inflow["upstream_csv"]
     columns = ["time", "station_id", "discharge_m3s", "source", "value_type"]
     combined = [{key: row[key] for key in columns} for row in _rows(upstream)]
     combined += [{"time": row["time"], "station_id": "nowshera-hms", "discharge_m3s": row["discharge_m3s"],
-                  "source": f"HEC-HMS 4.14 FittedRouting; source SHA-256 {report['output_csv_sha256']}; uncalibrated hydraulic boundary", "value_type": "modeled"} for row in routed]
+                  "source": f"HEC-HMS 4.14 {inflow['label']}; source SHA-256 {report['output_csv_sha256']}; uncalibrated hydraulic boundary", "value_type": "modeled"} for row in routed]
     write_csv(target, combined, columns)
     return times, flows, report
 
@@ -117,8 +119,12 @@ def prepare():
     if not engine.is_file():
         raise ValueError("LISFLOOD-FP is not installed/configured.")
     inputs = {key: checked_asset(key)[0]["sha256"] for key in ["dem", "landcover", "soil", "rainfall", "hydrography", "catchment"]}
+    from .promoted_inflow import current
+    current_inflow = current()
+    if current_inflow["label"] != "baseline":
+        LIMITATIONS[1] = "Shared inflow: " + current_inflow["description"]
     fingerprint = hashlib.sha256(json.dumps({"format": FORMAT, "settings": SETTINGS, "inputs": inputs,
-        "engine": file_hash(engine), "hms": file_hash(STUDY / "hms-nowshera-hourly-modeled.csv"),
+        "engine": file_hash(engine), "hms": current_inflow["sha256"],
         "report": file_hash(STUDY / "routing-calibration.json")}, sort_keys=True).encode()).hexdigest()
     existing = read_json(INDEX)
     if existing and existing.get("fingerprint") == fingerprint:
@@ -132,14 +138,14 @@ def prepare():
     times, flows, report = modeled_inflows(folder / "documented-inflows.csv")
     if catalog.get("inflow"):
         write_json(folder / f"previous-inflow-{catalog['inflow']['sha256'][:12]}.json", catalog["inflow"])
-    inflow = register("inflow", folder / "documented-inflows.csv", "FFC daily reports + computed HEC-HMS FittedRouting; see screening review and routing-calibration.json",
+    inflow = register("inflow", folder / "documented-inflows.csv", current_inflow["source"],
                       "Derived research input; retain FFC and USACE attribution; source report terms apply", "Exploratory observed/interpolated gauge series + modeled Nowshera aggregate")
     values = json.loads((Path(__file__).resolve().parents[1] / "examples" / "nowshera-2022.json").read_text())
     values.update(id=f"nowshera-public-screen-{fingerprint[:8]}", name="Nowshera · warmed river public-data screening")
     values["domain"].update(radius_km=8, mesh_m=SETTINGS["mesh_m"], dem_sha256=inputs["dem"])
     values["time"].update(start=START.isoformat(), end=END.isoformat(), output_interval_minutes=60)
     values["forcing"].update(rainfall_product="CHIRPS", soil_moisture="normal", upstream_station_ids=["nowshera-hms"],
-        inflow_asset=inflow["sha256"], bias_correction="Gauge-driven screening: rainfall, infiltration and initial soil moisture are unused. HEC-HMS aggregate inflow includes routed Warsak/Swat and an estimated constant lateral term; see explicit limitations.")
+        inflow_asset=inflow["sha256"], bias_correction="Gauge-driven screening: rainfall, infiltration and initial soil moisture are unused. HEC-HMS aggregate inflow (" + current_inflow["label"] + "); see explicit limitations.")
     values["hydraulics"].update(engine="LISFLOOD-FP", equations="local inertial")
     values["provenance"].update(created_at="2026-10-20T00:00:00Z", purpose="Runnable exploratory public-data 2D screening; uncalibrated and unvalidated.",
         notes="\n".join(LIMITATIONS), sources=["https://www.ffc.gov.pk/", "https://zenodo.org/records/4073011", "https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn", "https://esa-worldcover.org/en/data-access"])
@@ -315,7 +321,8 @@ def finish_and_publish(s, project, marker="screening.json", fmt=FORMAT):
     first_index = int(np.flatnonzero(mass[:, 0] >= warmup)[0])
     first_depth = np.loadtxt(depth_paths[first_index], skiprows=6, ndmin=2)
     initialization = warmup_review(mass, sections, first_depth, corridor,
-        np.array(geometry["centerline_grid_rows_columns"]), warmup, config["baseflow_m3s"])
+        np.array(geometry["centerline_grid_rows_columns"]), warmup, config["baseflow_m3s"],
+        inlet=config.get("upstream", {}).get("side", "W"))
     initialization["first_frame_wet_area_m2"] = initialization.pop("first_frame_wet_cells") * s.domain.mesh_m ** 2
     initialization["first_frame_off_channel_wet_area_m2"] = int(np.count_nonzero((first_depth > .05) & ~corridor)) * s.domain.mesh_m ** 2
     write_json(project.parent / "warmup-review.json", initialization)
@@ -384,7 +391,7 @@ def finish_and_publish(s, project, marker="screening.json", fmt=FORMAT):
         "note": "Numerical execution and warm-up checks only, not real-world validation. Warm-up is excluded; event times equal native engine mass-record seconds minus the explicit initialization duration. No depth-only restart or nominal timestamp substitution."}
     write_json(project.parent / "numerical-review.json", numerical)
     manifest = {"scenario": s.model_dump(mode="json"), "engine": "LISFLOOD-FP", "terrain_sha256": config["source_terrain_sha256"],
-        "units": {"depth": "m", "wse": "m", "velocity": "m/s"}, "vertical_datum": "FABDEM native EGM2008; UTM 42N; estimated channel-bed correction, not surveyed bathymetry",
+        "units": {"depth": "m", "wse": "m", "velocity": "m/s"}, "vertical_datum": f"FABDEM native EGM2008; UTM {s.domain.model_crs[-2:]}N; estimated channel-bed correction, not surveyed bathymetry",
         "provenance": {"model_run": f"LISFLOOD-FP 8.0.3 ACC external compute in {project}; configuration {scenario_hash(s)}",
             "classification": "exploratory channel-conditioned screening", "engine_sha256": config["engine_sha256"], "configuration": config,
             "numerical_review": numerical, "source_outputs": source_outputs,
@@ -408,7 +415,7 @@ def finish_and_publish(s, project, marker="screening.json", fmt=FORMAT):
     for previous in (ROOT / "results").glob("nowshera-public-screen-*/manifest.json") if site == "nowshera" else []:
         old = read_json(previous)
         if old["id"] != result["id"] and not old.get("superseded_by"):
-            old.update(superseded_by=result["id"], superseded_reason="Replaced by the channel-conditioned case with a converged pre-event river warm-up; original outputs retained.")
+            old.update(superseded_by=result["id"], superseded_reason=f"Replaced by {result['id']} (newer prepared inputs); original outputs retained.")
             write_json(previous, old)
     return result
 

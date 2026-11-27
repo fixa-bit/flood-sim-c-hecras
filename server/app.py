@@ -240,7 +240,10 @@ def list_prepared_cases():
     hecras_case = read_json(ROOT / "hecras" / "case.json")
     variants = [read_json(path) for path in sorted((ROOT / "hecras" / "variants").glob("*.json"))]
     from .warsak import prepared_cases as warsak_cases
-    return prepared_cases() + ([hecras_case] if hecras_case else []) + [case for case in variants if case.get("ready")] + warsak_cases()
+    from .tarbela import prepared_cases as tarbela_cases
+    from .marala import prepared_cases as marala_cases
+    return (prepared_cases() + ([hecras_case] if hecras_case else []) + [case for case in variants if case.get("ready")]
+            + warsak_cases() + tarbela_cases() + marala_cases())
 
 
 @app.get("/api/observations")
@@ -264,6 +267,15 @@ def warsak_status():
     """What the Warsak below-dam model has ready, and what it still needs."""
     from .warsak import status
     return status()
+
+
+@app.get("/api/sites/{site_id}")
+def site_status(site_id: str):
+    """What a below-structure site model (Tarbela, Marala) has ready, and what it still needs."""
+    if site_id not in {"tarbela", "marala"}:
+        raise HTTPException(404, f"No prepared hydraulic site {site_id!r}.")
+    import importlib
+    return importlib.import_module(f".{site_id}", __package__).status()
 
 
 def background_compute(scenario, job_id):

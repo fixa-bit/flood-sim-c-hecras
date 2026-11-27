@@ -34,7 +34,8 @@ def scenario_hash(scenario: Scenario):
 
 # Each hydraulic site keeps its own input catalog. Nowshera's stays at the
 # original path so its accepted bindings and hashes are untouched.
-SITE_CATALOGS = {"nowshera": "assets.json", "warsak": "sites/warsak/assets.json"}
+SITE_CATALOGS = {"nowshera": "assets.json", "warsak": "sites/warsak/assets.json",
+                 "tarbela": "sites/tarbela/assets.json", "marala": "sites/marala/assets.json"}
 DEFAULT_SITE = "nowshera"
 
 

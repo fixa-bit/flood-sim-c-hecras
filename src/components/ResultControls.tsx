@@ -36,7 +36,7 @@ export function ResultPicker(props: {
           <option value="">Select published output</option>
           {results.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.scenario.name} · {r.engine}
+              {r.display_label ?? r.scenario.name} · {r.engine}
             </option>
           ))}
         </select>
@@ -59,7 +59,7 @@ export function ResultPicker(props: {
             )
             .map((r) => (
               <option key={r.id} value={r.id}>
-                {r.scenario.name} · {r.engine}
+                {r.display_label ?? r.scenario.name} · {r.engine}
               </option>
             ))}
         </select>

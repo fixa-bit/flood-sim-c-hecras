@@ -132,7 +132,7 @@ export function ScenarioEditor({
         </button>
         <small className="field-help">
           {!HYDRAULIC_SITES.includes(stationId)
-            ? "Planning available. Hydraulic compute is limited to the Nowshera and Warsak sites."
+            ? "Planning available. Hydraulic compute is limited to the Nowshera, Warsak, Tarbela and Marala sites."
             : (SITE_NOTES[stationId] ??
               "Compute unlocks when real data and a reviewed model pass preflight.")}
         </small>

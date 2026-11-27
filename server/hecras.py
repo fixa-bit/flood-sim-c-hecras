@@ -35,7 +35,7 @@ LIMITATIONS = [
     "HEC-HMS aggregate inflow is modeled from sparse daily gauges; upstream withheld KGE is below its target. Aggregate flow is imposed at the western model edge without additional tributary inflows.",
     "200 m computational mesh with 100 m conditioned terrain; uniform Manning n=0.04 is an analyst assumption, not locally calibrated roughness.",
     "Gauge-driven case: rainfall, infiltration and soil moisture are unused. Downstream normal-depth slope is terrain-derived, not an observed stage boundary.",
-    "72-hour constant-inflow warm-up precedes the event. Independent flood extent and water-level validation remain unavailable.",
+    "72-hour constant-inflow warm-up precedes the event. Independent water levels are unavailable; satellite water maps are scored separately (docs/NOWSHERA_VALIDATION.md).",
 ]
 
 
@@ -65,13 +65,11 @@ def prepare():
         )
     from .study import STUDY
 
-    routing = read_json(STUDY / "routing-calibration.json")
-    if file_hash(STUDY / "hms-nowshera-hourly-modeled.csv") != routing.get(
-        "output_csv_sha256"
-    ):
-        raise ValueError(
-            "HEC-HMS inflow changed after the routing study; recompute and review it first."
-        )
+    from .promoted_inflow import current
+
+    current_inflow = current()
+    if current_inflow["label"] != "baseline":
+        LIMITATIONS[2] = "Shared inflow: " + current_inflow["description"] + " Aggregate flow is imposed at the western model edge."
     engine = Path(runtimes()["hec_ras_exe"])
     if not engine.is_file():
         raise ValueError("HEC-RAS is not installed.")
@@ -253,7 +251,9 @@ def prepare():
         RasUnsteady.ensure_2d_boundary_location(flow, geom, area_2d=AREA, bc_line=name)
     import pandas as pd
 
-    csv_path = ROOT / "downloads/nowshera-2022/study/hms-nowshera-hourly-modeled.csv"
+    from .promoted_inflow import current
+
+    csv_path = current()["hms_csv"]
     data = pd.read_csv(csv_path)
     times = pd.to_datetime(data["time"], utc=True)
     hours = ((times - pd.Timestamp(start)).dt.total_seconds() / 3600).to_numpy()

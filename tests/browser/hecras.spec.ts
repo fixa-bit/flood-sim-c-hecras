@@ -77,8 +77,15 @@ test("the prepared HEC-RAS case runs through the selected engine and opens nativ
   await page
     .getByRole("button", { name: "Pause playback", exact: true })
     .click();
+  // Compare against Nowshera's own LISFLOOD-FP run, not another site's
+  // (Tarbela and Marala publish LISFLOOD-FP results too).
   const lisflood = available.find(
-    (item: { engine: string }) => item.engine === "LISFLOOD-FP",
+    (item: {
+      engine: string;
+      scenario: { outlet: { station_id: string | null } };
+    }) =>
+      item.engine === "LISFLOOD-FP" &&
+      item.scenario.outlet.station_id === "nowshera",
   );
   expect(lisflood).toBeTruthy();
   await page.getByLabel("Result B", { exact: true }).selectOption(lisflood.id);

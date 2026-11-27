@@ -78,6 +78,16 @@ function ExposureSummary({
 }) {
   const now = exposure.frames[frameIndex];
   const [shallow, deep] = exposure.thresholds_m;
+  // At an hour with nobody in water, say when residents are next (or were last)
+  // in water, so a zero is not mistaken for missing data.
+  const wetFrames = exposure.frames.filter((frame) => frame.people[0] > 0);
+  const next =
+    now && now.people[0] === 0
+      ? (exposure.frames
+          .slice(frameIndex + 1)
+          .find((frame) => frame.people[0] > 0) ??
+        null)
+      : undefined;
   const floodedNow = exposure.facilities.items.filter(
     (item) => facilityDepth(item, frameIndex) >= exposure.facility_flood_m,
   );
@@ -98,6 +108,15 @@ function ExposureSummary({
             {now?.danger !== undefined &&
               ` · ${people(now.danger)} in dangerous water`}
           </small>
+          {next !== undefined && (
+            <small className="exposure-next">
+              {next
+                ? `None in water now; from ${utc(next.time)}`
+                : wetFrames.length
+                  ? `None in water now; last at ${utc(wetFrames[wetFrames.length - 1].time)}`
+                  : "No residents in modelled water at any time"}
+            </small>
+          )}
         </div>
         <div>
           <span>EVENT PEAK</span>

@@ -4,6 +4,9 @@ import type { Scenario } from "./scenarios";
 import { STATION_BY_ID } from "./stations";
 import type { Station } from "./stations";
 
+/** Stations with a runnable screening case forced by WAPDA daily values (server/sites.py). */
+const SCREENING_SITES = ["tarbela", "marala"];
+
 export type Example = {
   id: string;
   stationId: string;
@@ -69,7 +72,9 @@ export function examplesFor(station: Station | undefined): Example[] {
       stationId: station.id,
       label: "01 / HISTORICAL",
       title: `${station.name} 2022`,
-      description: `${station.riverName} River at ${station.name}, 2022 monsoon window 20 Aug–5 Sep. Planning setup; no hydraulic model is prepared here.`,
+      description: SCREENING_SITES.includes(station.id)
+        ? `${station.riverName} River at ${station.name}, 2022 monsoon window 20 Aug–5 Sep. Planning setup; the runnable LISFLOOD-FP screening case for this station is under Run a scenario case.`
+        : `${station.riverName} River at ${station.name}, 2022 monsoon window 20 Aug–5 Sep. Planning setup; no hydraulic model is prepared here.`,
       button: `Load ${station.name} 2022`,
     },
     wetter(station),
@@ -135,7 +140,9 @@ export function exampleScenario(
     scenario.name = `Example · ${station.name} 2022`;
     scenario.forcing.bias_correction =
       "Gauge-driven planning setup. Supply reviewed inflows for every upstream boundary.";
-    scenario.provenance.notes = `Planning example for ${station.name}. No hydraulic model or inputs are prepared for this station yet; runs are limited to the Nowshera and Warsak sites.`;
+    scenario.provenance.notes = SCREENING_SITES.includes(station.id)
+      ? `Planning example for ${station.name}. Its prepared LISFLOOD-FP screening case, forced by WAPDA daily values, is a separate runnable case under Run a scenario case.`
+      : `Planning example for ${station.name}. No hydraulic model or inputs are prepared for this station yet; runs are limited to the Nowshera, Warsak, Tarbela and Marala sites.`;
   }
   return scenario;
 }

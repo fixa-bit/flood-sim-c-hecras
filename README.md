@@ -199,7 +199,7 @@ Refresh the workspace, select **Model results**, choose HEC-RAS as **Result A** 
 Below a selected result, **Exposure at this model time** shows how many residents (WorldPop 2022) live in cells the model shows under ≥ 0.3 m and ≥ 1 m of water, the event peak, and which mapped health, school and emergency facilities (OpenStreetMap) are flooded. The map buttons **Population**, **Population 3D**, **Facilities** and **Tributaries** draw the same layers on the terrain. **Population 3D** raises a column of residents for every ~500 m cell that fills red from the ground as residents come under water during playback. Flooded facilities turn red with their depth. **Streams entering the model** lists every real stream crossing the model edge and whether the model gives it any water. These layers never enter a hydraulic model, and the counts are model-derived, not casualty or displacement estimates. Method, sources and findings, including the unrepresented Kalpani tributary: [exposure and tributary audit](docs/EXPOSURE_AND_TRIBUTARIES.md).
 
 ```powershell
-.\.venv\Scripts\python.exe -m server.exposure acquire            # WorldPop 2022 + OSM facilities
+.\.venv\Scripts\python.exe -m server.exposure acquire            # WorldPop 2022 + OSM facilities, every site window
 .\.venv\Scripts\python.exe -m server.exposure compute <result-id>  # optional; the API computes on demand
 .\.venv\Scripts\python.exe -m server.tributaries names            # OSM waterway names (labels only)
 .\.venv\Scripts\python.exe -m server.tributaries audit <result-id>
@@ -229,11 +229,24 @@ Steady LISFLOOD runs below Warsak Dam at observed FFC releases, compared with Se
 
 ### 10. Observed 2022 flows
 
-One reviewed table of measured 2022 discharges at 25 stations: FFC daily reports (06:00 inflow/outflow, 1 Jul–11 Sep) and the WAPDA river-flow workbook (daily Tarbela, Nowshera, Mangla and Marala, all of 2022). Measured values only; unreadable lines are left out and listed. The **Simulation** tab shows them as **Observed 2022 flows** for the selected station. These are once-a-day values for display and model checking, not model forcing. Details: [observed flows](docs/OBSERVED_FLOWS_2022.md).
+One reviewed table of measured 2022 discharges at 25 stations: FFC daily reports (06:00 inflow/outflow, 1 Jul–11 Sep) and the WAPDA river-flow workbook (daily Tarbela, Nowshera, Mangla and Marala, all of 2022). Measured values only; unreadable lines are left out and listed. The **Simulation** tab shows them as **Observed 2022 flows** for the selected station. These are once-a-day values for display and model checking. They are not model forcing, except at the Tarbela and Marala sites (section 11). Details: [observed flows](docs/OBSERVED_FLOWS_2022.md).
 
 ```powershell
 .\.venv\Scripts\python.exe -m server.observations acquire
 .\.venv\Scripts\python.exe -m server.observations build
+```
+
+### 11. Tarbela and Marala screening sites
+
+Two more hydraulic sites, each with its own input catalog under `workspace/sites/<site>/`: the **Indus below Tarbela Dam** (starting just below Ghazi Barrage) and the **Chenab through Marala Barrage**. Each is a LISFLOOD-FP screening case forced only by WAPDA's daily record: Tarbela's 24-hour mean outflow (20 Aug–5 Sep 2022) and Marala's 06:00 inflow reading (20 Jul–25 Aug 2022, around Marala's own 2022 peaks). Unlike Warsak's 3-hour rule, daily values are accepted here because no sub-daily 2022 record is public. They miss short peaks: Marala's NDMA maximum of 225,836 cusecs (28 July, 18:00) never appears in the 06:00 readings. Both cases appear under **Run a scenario case**. Neither reservoir operations, the Ghazi-Barotha power channel nor Marala's canal withdrawals are modelled. Details, checks and results: [Tarbela and Marala sites](docs/TARBELA_MARALA_SITES.md).
+
+```powershell
+.\.venv\Scripts\python.exe -m server.tarbela acquire     # inputs into the Tarbela catalog (same commands for marala)
+.\.venv\Scripts\python.exe -m server.tarbela geometry    # domain, grid, corridor; no inflow used
+.\.venv\Scripts\python.exe -m server.tarbela smoke 7079.2  # numerical check with a constant TEST flow; never published
+.\.venv\Scripts\python.exe -m server.tarbela inflow      # build and register the boundary from the WAPDA daily record
+.\.venv\Scripts\python.exe -m server.tarbela build       # condition, write and bind the LISFLOOD case
+.\.venv\Scripts\python.exe -m server.tarbela status      # what is ready, what is missing (also GET /api/sites/tarbela)
 ```
 
 Without terrain configuration the globe explicitly uses an ellipsoid. Optional `VITE_CESIUM_ION_TOKEN` enables World Terrain as **context only**. `VITE_LOCAL_TERRAIN_URL` should point to quantized-mesh terrain built from the same prepared FABDEM clip; automatic terrain tiling is a remaining integration. Copy `.env.example` to `.env` and restart Vite. Keep credentials out of Git.

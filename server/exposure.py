@@ -12,6 +12,7 @@ import argparse
 from datetime import datetime, timezone
 import json
 import time
+import warnings
 from pathlib import Path
 
 import httpx
@@ -25,9 +26,36 @@ from .acquire import HTTP_TIMEOUT, download
 from .store import ROOT, file_hash, read_json, write_json
 
 EXPOSURE = ROOT / "exposure"
-# Both hydraulic sites: the Nowshera pilot clip (71.72-72.24 E) and the Warsak
-# window (71.10-71.62 E), joined into one rectangle.
+# The Nowshera pilot clip (71.72-72.24 E) and the Warsak window (71.10-71.62 E),
+# joined into one rectangle. Tarbela and Marala add their own model windows.
 EXPOSURE_BOUNDS = [71.10, 33.79, 72.24, 34.38]
+
+
+def exposure_regions():
+    """Areas covered by the exposure layers: one box per hydraulic site group.
+
+    The layers are clipped to these boxes only, so the cities between the sites
+    (Islamabad, Rawalpindi, Sialkot) that no model covers are left out.
+    """
+    from .marala import SITE as MARALA
+    from .tarbela import SITE as TARBELA
+    return {"nowshera-warsak": EXPOSURE_BOUNDS, "tarbela": list(TARBELA.bounds), "marala": list(MARALA.bounds)}
+
+
+def envelope(regions):
+    boxes = np.array(list(regions.values()), dtype=float)
+    return [boxes[:, 0].min(), boxes[:, 1].min(), boxes[:, 2].max(), boxes[:, 3].max()]
+
+
+def region_mask(transform, shape, regions):
+    """True for grid cells whose centre lies in one of the regions."""
+    height, width = shape
+    lons = transform.c + (np.arange(width) + .5) * transform.a
+    lats = transform.f + (np.arange(height) + .5) * transform.e
+    mask = np.zeros(shape, dtype=bool)
+    for west, south, east, north in regions.values():
+        mask |= ((lats >= south) & (lats <= north))[:, None] & ((lons >= west) & (lons <= east))[None, :]
+    return mask
 RAW = ROOT / "downloads" / "exposure" / "raw"
 LAYERS = EXPOSURE / "layers.json"
 POPULATION_URL = (
@@ -100,17 +128,19 @@ def population_overlay(values, transform, output: Path):
     return [west, south, east, north]
 
 
-def acquire_population(bounds=EXPOSURE_BOUNDS):
+def acquire_population(regions=None):
+    regions = regions or exposure_regions()
     raw = download(POPULATION_URL, RAW / Path(POPULATION_URL).name, max_bytes=200_000_000)
     output = EXPOSURE / "population-worldpop-2022.tif"
     with rasterio.open(raw) as src:
         if str(src.crs) != "EPSG:4326":
             raise ValueError("WorldPop source is expected in WGS84.")
-        window = from_bounds(*bounds, transform=src.transform).round_offsets().round_lengths()
+        window = from_bounds(*envelope(regions), transform=src.transform).round_offsets().round_lengths()
         values = src.read(1, window=window, masked=True).astype(np.float32).filled(np.nan)
         transform = src.window_transform(window)
         profile = src.profile.copy()
     values[values < 0] = np.nan
+    values[~region_mask(transform, values.shape, regions)] = np.nan
     if not np.isfinite(values).any():
         raise ValueError("The population clip contains no valid cells.")
     profile.update(driver="GTiff", width=values.shape[1], height=values.shape[0], transform=transform,
@@ -126,6 +156,9 @@ def acquire_population(bounds=EXPOSURE_BOUNDS):
         "product": POPULATION_PRODUCT, "source": POPULATION_URL, "license": POPULATION_LICENSE,
         "source_sha256": file_hash(raw), "path": output.relative_to(ROOT).as_posix(), "sha256": file_hash(output),
         "bounds": list(rasterio.transform.array_bounds(values.shape[0], values.shape[1], transform)),
+        "regions": regions,
+        "population_by_region": {name: round(float(np.nansum(np.where(
+            region_mask(transform, values.shape, {name: box}), values, np.nan)))) for name, box in regions.items()},
         "resolution_deg": [transform.a, -transform.e], "total_population": float(np.nansum(values)),
         "overlay": {"path": overlay.relative_to(ROOT).as_posix(), "sha256": file_hash(overlay), "bounds": overlay_bounds},
         "density_edges_per_km2": DENSITY_EDGES, "acquired_at": datetime.now(timezone.utc).isoformat(),
@@ -136,10 +169,13 @@ def acquire_population(bounds=EXPOSURE_BOUNDS):
     return record
 
 
-def overpass_query(bounds):
-    west, south, east, north = bounds
+def overpass_query(regions):
+    """One query for every region box; accepts a single [w, s, e, n] box too."""
+    boxes = regions.values() if isinstance(regions, dict) else [regions]
     kinds = "|".join(FACILITY_KINDS)
-    return f'[out:json][timeout:90];nwr["amenity"~"^({kinds})$"]({south},{west},{north},{east});out center tags;'
+    parts = "".join(f'nwr["amenity"~"^({kinds})$"]({south},{west},{north},{east});'
+                    for west, south, east, north in boxes)
+    return f"[out:json][timeout:180];({parts});out center tags;"
 
 
 def facility_features(response):
@@ -178,8 +214,9 @@ def _overpass(query):
     raise ValueError(f"Overpass API unavailable: {error}")
 
 
-def acquire_facilities(bounds=EXPOSURE_BOUNDS):
-    source, response = _overpass(overpass_query(bounds))
+def acquire_facilities(regions=None):
+    regions = regions or exposure_regions()
+    source, response = _overpass(overpass_query(regions))
     data = response.json()
     raw = RAW / "osm-facilities.json"
     raw.parent.mkdir(parents=True, exist_ok=True)
@@ -192,7 +229,8 @@ def acquire_facilities(bounds=EXPOSURE_BOUNDS):
         counts[feature["properties"]["kind"]] = counts.get(feature["properties"]["kind"], 0) + 1
     record = {
         "product": "OpenStreetMap health, education and emergency amenities (Overpass API)",
-        "source": source, "query": overpass_query(bounds), "license": "ODbL 1.0; © OpenStreetMap contributors",
+        "source": source, "query": overpass_query(regions), "regions": regions,
+        "license": "ODbL 1.0; © OpenStreetMap contributors",
         "osm_timestamp": data.get("osm3s", {}).get("timestamp_osm_base"), "source_sha256": file_hash(raw),
         "path": output.relative_to(ROOT).as_posix(), "sha256": file_hash(output), "count": len(features),
         "counts": counts, "acquired_at": datetime.now(timezone.utc).isoformat(),
@@ -307,7 +345,12 @@ def population_columns(pop_transform, pop_rows, pop_cols, people, flooded, frame
     corner_lons = np.concatenate([west, west + size, west, west + size, west + size / 2])
     corner_lats = np.concatenate([north, north, south, south, (north + south) / 2])
     sampled, ground_source = _ground_heights(corner_lons, corner_lats)
-    ground = None if sampled is None else np.nanmin(sampled.reshape(5, -1), axis=0)
+    ground = None
+    if sampled is not None:
+        # Sites without viewer terrain (Marala) sample NaN; those columns sit at 0 m like the globe there.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            ground = np.nanmin(sampled.reshape(5, -1), axis=0)
     items = []
     for index in range(len(blocks)):
         item = {"bounds": [round(float(west[index]), 6), round(float(south[index]), 6),
@@ -473,7 +516,7 @@ def compute_exposure(result_id: str, refresh: bool = False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    acquire = sub.add_parser("acquire", help="Download WorldPop 2022 and OSM facilities for the pilot area")
+    acquire = sub.add_parser("acquire", help="Download WorldPop 2022 and OSM facilities for every hydraulic site")
     acquire.add_argument("layers", nargs="*", help="population, facilities (default: both)")
     compute = sub.add_parser("compute", help="Compute exposure for published results")
     compute.add_argument("result_ids", nargs="+")

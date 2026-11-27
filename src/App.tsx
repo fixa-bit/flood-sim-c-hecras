@@ -167,15 +167,20 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [examples, assets, siteAssets],
   );
+  // Only cases for the station being edited (examples are already per station).
+  const forStation = (s: Scenario) =>
+    (s.outlet.station_id ?? "") === (outletStation ?? "");
   const scenarioCases = [
     { key: "current", label: `Current · ${scenario.name}`, scenario },
     ...exampleCases,
-    ...preparedCases.map((item) => ({
-      key: `prepared:${item.scenario.id}`,
-      label: item.label,
-      scenario: item.scenario,
-    })),
-    ...library.map((saved) => ({
+    ...preparedCases
+      .filter((item) => forStation(item.scenario))
+      .map((item) => ({
+        key: `prepared:${item.scenario.id}`,
+        label: item.label,
+        scenario: item.scenario,
+      })),
+    ...library.filter(forStation).map((saved) => ({
       key: `saved:${saved.id}`,
       label: `Saved · ${saved.name}`,
       scenario: saved,
@@ -223,6 +228,32 @@ function App() {
   const [runnerOpen, setRunnerOpen] = useState(false);
   // The runner tab exists only while open; otherwise fall back to setup.
   const dockTab = dock === "runner" && !runnerOpen ? "setup" : dock;
+  // Starting playback brings the Simulation panel forward, animated
+  // (sliding tab underline, panel slide-in and a brief tab glow).
+  const [dockSwitch, setDockSwitch] = useState(0);
+  const wasPlaying = useRef(false);
+  useEffect(() => {
+    if (playback.playing && !wasPlaying.current && dockTab !== "live") {
+      setDock("live");
+      setDockOpen(true);
+      setDockSwitch((n) => n + 1);
+    }
+    wasPlaying.current = playback.playing;
+  }, [playback.playing, dockTab]);
+  const dockTabsRef = useRef<HTMLDivElement>(null);
+  const [dockIndicator, setDockIndicator] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = dockTabsRef.current;
+      const button = bar?.querySelector<HTMLElement>(`#dock-tab-${dockTab}`);
+      if (!bar || !button || !dockOpen) return setDockIndicator(null);
+      const a = bar.getBoundingClientRect(), b = button.getBoundingClientRect();
+      setDockIndicator({ left: b.left - a.left + bar.scrollLeft, width: b.width });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [dockTab, dockOpen, runnerOpen]);
   const facilityDepths = useMemo(() => {
     if (!showResults || !exposure?.available) return undefined;
     return Object.fromEntries(
@@ -651,7 +682,7 @@ function App() {
                 </span>
                 <h1>
                   {showResults ? (
-                    result.scenario.name
+                    result.display_label ?? result.scenario.name
                   ) : station ? (
                     <>
                       {station.name}
@@ -863,7 +894,14 @@ function App() {
                 className={`dock ${dockOpen ? "" : "collapsed"}`}
                 aria-label="Scenario panels"
               >
-                <div className="dock-tabs" role="tablist">
+                <div className="dock-tabs" role="tablist" ref={dockTabsRef}>
+                  {dockIndicator && (
+                    <span
+                      className="dock-indicator"
+                      aria-hidden="true"
+                      style={{ transform: `translateX(${dockIndicator.left}px)`, width: dockIndicator.width }}
+                    />
+                  )}
                   {DOCK_TABS.filter(
                     ([id]) => id !== "runner" || runnerOpen,
                   ).map(([id, label]) => (
@@ -873,7 +911,11 @@ function App() {
                         role="tab"
                         aria-selected={dockOpen && dockTab === id}
                         aria-controls={`dock-${id}`}
-                        className={dockOpen && dockTab === id ? "active" : ""}
+                        key={id === "live" ? `live-${dockSwitch}` : id}
+                        className={[
+                          dockOpen && dockTab === id ? "active" : "",
+                          id === "live" && dockSwitch > 0 ? "dock-attention" : "",
+                        ].join(" ").trim()}
                         onClick={() => {
                           setDock(id);
                           setDockOpen(true);
@@ -996,10 +1038,11 @@ function App() {
                   />
                 </div>
                 <div
+                  key={`dock-live-${dockSwitch}`}
                   role="tabpanel"
                   id="dock-live"
                   aria-labelledby="dock-tab-live"
-                  className="dock-panel live-panel"
+                  className={`dock-panel live-panel${dockSwitch > 0 ? " dock-enter" : ""}`}
                   hidden={!dockOpen || dockTab !== "live"}
                 >
                   {showResults && (

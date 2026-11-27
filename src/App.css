@@ -512,6 +512,10 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.case-engine-hint,
+.case-site-hint {
+  color: #ddcda3;
+}
 .case-actions {
   display: flex;
   flex-wrap: wrap;
@@ -856,6 +860,11 @@
 .impact-cards small {
   font-size: 7px;
   color: #a99d80;
+}
+.impact-cards small.exposure-next {
+  display: block;
+  margin-top: 3px;
+  color: #d6c49a;
 }
 .facility-list {
   list-style: none;
@@ -2115,7 +2124,41 @@
 }
 .dock-tabs button.active {
   color: #dcefe9;
-  border-bottom-color: #7de1bc;
+}
+.dock-tabs {
+  position: relative;
+}
+/* One underline that slides between tabs. */
+.dock-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #7de1bc;
+  box-shadow: 0 0 8px rgba(125, 225, 188, 0.55);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+/* Playback started: the Simulation tab glows once and its panel slides in. */
+.dock-tabs button.dock-attention {
+  animation: dock-attention 1.1s ease-out;
+}
+@keyframes dock-attention {
+  0% { color: #8ea5ad; text-shadow: none; }
+  30% { color: #ffffff; text-shadow: 0 0 10px rgba(125, 225, 188, 0.9); background: rgba(125, 225, 188, 0.12); }
+  100% { color: #dcefe9; text-shadow: none; background: transparent; }
+}
+.dock-panel.dock-enter:not([hidden]) {
+  animation: dock-enter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes dock-enter {
+  from { opacity: 0; transform: translateX(28px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-indicator { transition: none; }
+  .dock-tabs button.dock-attention, .dock-panel.dock-enter:not([hidden]) { animation: none; }
 }
 .dock-tabs .dock-toggle {
   margin-left: auto;

@@ -113,8 +113,10 @@ export function defaultScenarioFor(station: Station): Scenario {
       ffd_class: null,
     },
     hydraulics: {
-      engine: "HEC-RAS 2D",
-      equations: "full SWE",
+      // LISFLOOD-FP is the default: every runnable site has a LISFLOOD-FP
+      // case, while HEC-RAS 2D is prepared only for the Nowshera pilot.
+      engine: "LISFLOOD-FP",
+      equations: "local inertial",
       manning_source: "ESA WorldCover",
       structures: [],
     },
